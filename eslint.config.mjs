@@ -1,0 +1,59 @@
+import js from "@eslint/js";
+import { defineConfig, globalIgnores } from "eslint/config";
+import prettier from "eslint-config-prettier/flat";
+import simpleImportSort from "eslint-plugin-simple-import-sort";
+import vue from "eslint-plugin-vue";
+import globals from "globals";
+import tseslint from "typescript-eslint";
+
+export default defineConfig(
+  globalIgnores([
+    "dist/**",
+    "coverage/**",
+    "artifacts/**",
+    "data/**",
+    "private/**",
+    "patches/**",
+  ]),
+  {
+    files: ["**/*.{js,mjs,cjs,ts,vue}"],
+    extends: [js.configs.recommended],
+    plugins: { "simple-import-sort": simpleImportSort },
+    rules: {
+      "simple-import-sort/imports": [
+        "error",
+        {
+          groups: [
+            ["^node:", "^@?\\w"],
+            [
+              "^~/components",
+              "\\.vue\\u0000?$",
+              "^~/(?:utils?|helpers)(?:/|$)",
+            ],
+            ["^"],
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["**/*.{ts,vue}"],
+    extends: [tseslint.configs.recommended],
+  },
+  {
+    files: ["**/*.vue"],
+    extends: [vue.configs["flat/recommended"]],
+    languageOptions: {
+      parserOptions: { parser: tseslint.parser },
+    },
+  },
+  {
+    files: ["src/**/*.{ts,vue}"],
+    languageOptions: { globals: globals.browser },
+  },
+  {
+    files: ["server/**/*.ts", "scripts/**/*.mjs", "*.{js,mjs,cjs,ts}"],
+    languageOptions: { globals: globals.node },
+  },
+  prettier,
+);

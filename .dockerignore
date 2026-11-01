@@ -1,0 +1,16 @@
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!patches/
+!patches/**
+!tsconfig*.json
+!vite.config.ts
+!vitest.config.ts
+!index.html
+!src/
+!src/**
+!server/
+!server/**
+!public/
+!public/**

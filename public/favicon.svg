@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254">
+  <title>Merlin</title>
+  <defs>
+    <linearGradient id="petal" gradientUnits="userSpaceOnUse" x1="136" y1="564" x2="627" y2="1160">
+      <stop stop-color="#fc74c2"/>
+      <stop offset=".65" stop-color="#fc72c1"/>
+      <stop offset="1" stop-color="#fc74c1"/>
+    </linearGradient>
+  </defs>
+  <path d="M627.00 71.00 L220.00 612.00 628.00 1161.00Z" fill="#b688f9"/>
+  <path d="M627.00 71.00 L1034.00 612.00 628.00 1161.00Z" fill="#835fdd"/>
+  <path d="M136.00 564.50 C245.89 552.85 362.93 570.33 461.00 623.00 C587.97 690.53 673.88 833.69 673.00 978.00 C673.87 1041.26 656.11 1104.09 627.00 1160.00 C577.40 1074.89 479.26 1057.30 406.00 1000.00 C333.74 947.93 275.84 877.52 235.00 799.00 C193.00 725.16 177.36 638.15 136.00 564.50Z" fill="url(#petal)"/>
+</svg>

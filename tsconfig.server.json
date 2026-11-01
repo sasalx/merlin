@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "rewriteRelativeImportExtensions": true,
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "rootDir": "server",
+    "outDir": "dist/server",
+    "tsBuildInfoFile": "node_modules/.cache/server.tsbuildinfo",
+    "declaration": true,
+    "noEmitOnError": true
+  },
+  "include": ["server/**/*.ts"],
+  "exclude": ["server/**/*.test.ts"]
+}

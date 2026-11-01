@@ -1,0 +1,50 @@
+@use "sass:color";
+
+$colors: (
+  background: #282a36,
+  surface: #282a36,
+  surface-raised: #44475a,
+  text: #f8f8f2,
+  text-muted: color.mix(#f8f8f2, #6272a4, 60%),
+  accent: #bd93f9,
+  border: #6272a4,
+  danger: #ff5555,
+  focus-ring: #8be9fd,
+);
+
+$spacing: (
+  sp1: 4px,
+  sp2: 8px,
+  sp3: 12px,
+  sp4: 16px,
+  sp6: 24px,
+  sp8: 32px,
+);
+
+$type: (
+  family: (
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif,
+  ),
+  small: 0.8125rem,
+  body: 1rem,
+  title: clamp(1.75rem, 5vw, 2.5rem),
+  line-height: 1.6,
+);
+
+@mixin properties($family, $values) {
+  @each $name, $value in $values {
+    --#{$family}-#{$name}: #{$value};
+  }
+}
+
+@mixin emit {
+  @include properties("color", $colors);
+  @include properties("spacing", $spacing);
+  @include properties("type", $type);
+  --radius-control: 8px;
+  --radius-panel: 16px;
+}

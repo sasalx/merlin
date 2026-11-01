@@ -1,0 +1,13 @@
+packages:
+  - .
+
+strictPeerDependencies: true
+engineStrict: true
+pmOnFail: error
+ignoreScripts: true
+
+minimumReleaseAgeExclude:
+  - sass@1.107.1
+
+patchedDependencies:
+  thread-stream@4.2.0: patches/thread-stream@4.2.0.patch # https://github.com/pinojs/thread-stream/issues/228

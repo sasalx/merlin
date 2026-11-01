@@ -1,0 +1,66 @@
+@use "./tokens";
+
+:root {
+  @include tokens.emit;
+  color-scheme: dark;
+  font-family: var(--type-family);
+  font-size: 100%;
+  line-height: var(--type-line-height);
+  color: var(--color-text);
+  background: var(--color-background);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 280px;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+a {
+  color: var(--color-accent);
+  text-underline-offset: 0.2em;
+}
+:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 4px;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+::selection {
+  color: var(--color-background);
+  background: var(--color-accent);
+}
+
+.skip-link {
+  position: absolute;
+  top: var(--spacing-sp2);
+  left: var(--spacing-sp4);
+  padding: var(--spacing-sp3) var(--spacing-sp4);
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  transform: translateY(-200%);
+  &:focus {
+    transform: translateY(0);
+  }
+}

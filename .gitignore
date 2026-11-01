@@ -1,4 +1,7 @@
 # Logs
+data/
+artifacts/
+.vitest/
 logs
 *.log
 npm-debug.log*
@@ -147,3 +150,6 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+# Private docs
+private/

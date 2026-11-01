@@ -1,0 +1,95 @@
+import Fastify from "fastify";
+
+import type { ServerConfig } from "./config.ts";
+import { loadStaticAssets } from "./static.ts";
+
+const contentSecurityPolicy = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self'",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'none'",
+].join("; ");
+
+export async function createApp(config: ServerConfig) {
+  const assets = await loadStaticAssets(config.clientDir);
+  const authority = new URL(config.publicOrigin).host;
+  const app = Fastify({
+    logger: false,
+    trustProxy: false,
+    bodyLimit: 16 * 1024,
+    requestTimeout: 10000,
+    connectionTimeout: 10000,
+    keepAliveTimeout: 5000,
+  });
+
+  app.addHook("onRequest", async (request, reply) => {
+    reply.headers({
+      "content-security-policy": contentSecurityPolicy,
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "DENY",
+      "referrer-policy": "no-referrer",
+      "permissions-policy": "camera=(), microphone=(), geolocation=()",
+      "cross-origin-resource-policy": "same-origin",
+      "cache-control": "no-store",
+    });
+    // Compare the actual Host; untrusted forwarded headers never grant access.
+    if (
+      request.headers.host !== authority ||
+      (request.headers.origin !== undefined &&
+        request.headers.origin !== config.publicOrigin) ||
+      request.headers["sec-fetch-site"] === "cross-site"
+    ) {
+      return reply.code(403).send({ error: "Forbidden request origin." });
+    }
+  });
+
+  app.get(
+    "/api/health",
+    {
+      schema: {
+        response: {
+          200: {
+            type: "object",
+            required: ["status"],
+            additionalProperties: false,
+            properties: { status: { type: "string", const: "ok" } },
+          },
+        },
+      },
+    },
+    async () => ({ status: "ok" }),
+  );
+
+  app.get("/*", async (request, reply) => {
+    const pathname = request.url.split("?", 1)[0] ?? "";
+    const asset = assets.get(pathname);
+    if (!asset) return reply.code(404).send({ error: "Not found." });
+    return reply
+      .type(asset.contentType)
+      .header("cache-control", asset.cacheControl)
+      .send(asset.body);
+  });
+
+  app.setNotFoundHandler(async (_request, reply) =>
+    reply.code(404).send({ error: "Not found." }),
+  );
+  app.setErrorHandler(async (error, _request, reply) => {
+    const status =
+      error instanceof Error &&
+      "statusCode" in error &&
+      typeof error.statusCode === "number" &&
+      error.statusCode >= 400 &&
+      error.statusCode < 500
+        ? error.statusCode
+        : 500;
+    return reply.code(status).send({
+      error: status === 500 ? "Internal server error." : "Invalid request.",
+    });
+  });
+  return app;
+}
