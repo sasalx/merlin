@@ -6,6 +6,7 @@ import { readConfig } from "./config.ts";
 describe("Deployment configuration", () => {
   it("defaults to loopback and resolves the data directory", () => {
     const config = readConfig({});
+
     expect(config.host).toBe("127.0.0.1");
     expect(config.publicOrigin).toBe("http://localhost:3000");
     expect(isAbsolute(config.dataDir)).toBe(true);
@@ -18,6 +19,7 @@ describe("Deployment configuration", () => {
       HOST: "0.0.0.0",
       DATA_DIR: "/tmp/homepage-data",
     });
+
     expect(config.publicOrigin).toBe("http://192.168.1.20:8080");
     expect(config.dataDir).toBe("/tmp/homepage-data");
   });

@@ -1,14 +1,25 @@
 <script setup lang="ts">
-withDefaults(defineProps<{ busy?: boolean; disabled?: boolean }>(), {
-  busy: false,
-  disabled: false,
-});
+withDefaults(
+  defineProps<{
+    busy?: boolean;
+    disabled?: boolean;
+    type?: "button" | "submit" | "reset";
+    variant?: "default" | "quiet";
+  }>(),
+  {
+    busy: false,
+    disabled: false,
+    type: "button",
+    variant: "default",
+  },
+);
 </script>
 
 <template>
   <button
     class="base-button"
-    type="button"
+    :class="{ 'base-button--quiet': variant === 'quiet' }"
+    :type="type"
     :disabled="disabled || busy"
     :aria-busy="busy"
   >
@@ -31,6 +42,19 @@ withDefaults(defineProps<{ busy?: boolean; disabled?: boolean }>(), {
   &:disabled {
     color: var(--color-text-muted);
     cursor: default;
+  }
+  &--quiet {
+    padding: var(--spacing-sp2);
+    border-color: transparent;
+    color: var(--color-text-muted);
+    background: transparent;
+    &:hover:enabled {
+      color: var(--color-text);
+      border-color: transparent;
+    }
+    &:disabled {
+      opacity: 0.45;
+    }
   }
 }
 </style>

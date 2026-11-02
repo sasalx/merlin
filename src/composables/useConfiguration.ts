@@ -1,0 +1,248 @@
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+
+import { loadConfiguration, saveConfiguration } from "~/api/configuration";
+import {
+  type Configuration,
+  type ConfigurationResponse,
+  isConfiguration,
+  tabPagePath,
+} from "~shared/configuration";
+
+export function useConfiguration() {
+  const saved = ref<ConfigurationResponse>();
+  const draft = ref<Configuration>();
+  const configuration = computed(
+    () => draft.value ?? saved.value?.configuration,
+  );
+  const editing = computed(() => draft.value !== undefined);
+  const activeTabId = ref("home");
+  const activeTab = computed(() =>
+    configuration.value?.tabs.find((tab) => tab.id === activeTabId.value),
+  );
+  const busy = ref(false);
+  const message = ref<string | null>(null);
+  const warning = ref<string | null>(null);
+  const canSave = computed(
+    () => draft.value !== undefined && isConfiguration(draft.value),
+  );
+  let activeBeforeEdit = "home";
+  let activeRequest: AbortController | undefined;
+
+  function getTabPath(tabId: string): string {
+    const tab = configuration.value?.tabs.find(
+      (candidate) => candidate.id === tabId,
+    );
+
+    return tab ? tabPagePath(tab.name) : "/";
+  }
+
+  function selectTabFromLocation(current: Configuration): void {
+    const pathname = window.location.pathname;
+    const selected = current.tabs.find(
+      (tab) => tabPagePath(tab.name) === pathname,
+    );
+
+    if (selected) {
+      activeTabId.value = selected.id;
+    } else {
+      activeTabId.value = current.tabs[0]?.id ?? "home";
+      window.history.replaceState(null, "", getTabPath(activeTabId.value));
+    }
+  }
+
+  function navigateToTab(event: MouseEvent, tabId: string): void {
+    if (
+      !editing.value &&
+      (event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey)
+    )
+      return;
+    event.preventDefault();
+    activeTabId.value = tabId;
+    if (!editing.value && window.location.pathname !== getTabPath(tabId)) {
+      window.history.pushState(null, "", getTabPath(tabId));
+    }
+  }
+
+  function handleHistoryNavigation(): void {
+    if (!saved.value) return;
+    selectTabFromLocation(saved.value.configuration);
+    if (editing.value) activeBeforeEdit = activeTabId.value;
+  }
+
+  watch(
+    configuration,
+    (current) => {
+      document.title = current?.title || "Merlin";
+      if (
+        current &&
+        !current.tabs.some((tab) => tab.id === activeTabId.value)
+      ) {
+        activeTabId.value = current.tabs[0]?.id ?? "home";
+      }
+    },
+    { deep: true },
+  );
+
+  async function requestConfiguration(shouldSave: boolean): Promise<void> {
+    if (busy.value) return;
+
+    const request = new AbortController();
+
+    activeRequest = request;
+    busy.value = true;
+    message.value = null;
+
+    const timeout = setTimeout(() => request.abort(), 5000);
+
+    try {
+      const result =
+        shouldSave && draft.value && saved.value
+          ? await saveConfiguration(
+              { configuration: draft.value, revision: saved.value.revision },
+              request.signal,
+            )
+          : await loadConfiguration(request.signal);
+
+      if (activeRequest !== request) return;
+      saved.value = result;
+      warning.value = result.warning;
+      if (shouldSave) {
+        draft.value = undefined;
+        message.value = "Saved.";
+        if (
+          !result.configuration.tabs.some((tab) => tab.id === activeTabId.value)
+        ) {
+          activeTabId.value = result.configuration.tabs[0]?.id ?? "home";
+        }
+        window.history.replaceState(null, "", getTabPath(activeTabId.value));
+      } else {
+        selectTabFromLocation(result.configuration);
+      }
+    } catch (error) {
+      if (activeRequest === request) {
+        message.value =
+          shouldSave && error instanceof Error && error.name !== "AbortError"
+            ? error.message
+            : shouldSave
+              ? "Save could not be confirmed. Reload before retrying; your edits are kept here."
+              : "Configuration unavailable. Try again.";
+      }
+    } finally {
+      clearTimeout(timeout);
+      if (activeRequest === request) busy.value = false;
+    }
+  }
+
+  function startEditingConfiguration(): void {
+    if (!saved.value || busy.value || warning.value) return;
+    activeBeforeEdit = activeTabId.value;
+    // JSON data only; cloning a Vue proxy with structuredClone would fail.
+    draft.value = JSON.parse(
+      JSON.stringify(saved.value.configuration),
+    ) as Configuration;
+    message.value = null;
+  }
+
+  function cancelConfigurationChanges(): void {
+    if (busy.value) return;
+    draft.value = undefined;
+    activeTabId.value = activeBeforeEdit;
+    message.value = null;
+  }
+
+  function addTab(): void {
+    if (!draft.value || draft.value.tabs.length >= 32) return;
+
+    // getRandomValues also works on LAN HTTP origins; randomUUID requires HTTPS.
+    const identifier = Array.from(
+      crypto.getRandomValues(new Uint8Array(16)),
+      (byte) => byte.toString(16).padStart(2, "0"),
+    ).join("");
+    let name = "New tab";
+    let suffix = 2;
+
+    while (
+      draft.value.tabs.some(
+        (tab) => tabPagePath(tab.name) === tabPagePath(name),
+      )
+    ) {
+      name = `New tab ${suffix++}`;
+    }
+
+    const tab = { id: `tab-${identifier}`, name };
+
+    draft.value.tabs.push(tab);
+    activeTabId.value = tab.id;
+  }
+
+  function removeTab(tabId: string): void {
+    if (!draft.value || draft.value.tabs.length <= 1) return;
+
+    const index = draft.value.tabs.findIndex((tab) => tab.id === tabId);
+
+    if (index === -1) return;
+    draft.value.tabs.splice(index, 1);
+    if (activeTabId.value === tabId) {
+      activeTabId.value =
+        draft.value.tabs[Math.min(index, draft.value.tabs.length - 1)]?.id ??
+        "home";
+    }
+  }
+
+  function moveTab(tabId: string, direction: -1 | 1): void {
+    if (!draft.value) return;
+
+    const index = draft.value.tabs.findIndex((tab) => tab.id === tabId);
+    const destination = index + direction;
+
+    if (index < 0 || destination < 0 || destination >= draft.value.tabs.length)
+      return;
+
+    const [tab] = draft.value.tabs.splice(index, 1);
+
+    if (tab) draft.value.tabs.splice(destination, 0, tab);
+  }
+
+  async function reloadConfiguration(): Promise<void> {
+    if (!editing.value) await requestConfiguration(false);
+  }
+
+  async function saveConfigurationChanges(): Promise<void> {
+    if (canSave.value) await requestConfiguration(true);
+  }
+
+  onMounted(() => {
+    window.addEventListener("popstate", handleHistoryNavigation);
+    void reloadConfiguration();
+  });
+  onBeforeUnmount(() => {
+    window.removeEventListener("popstate", handleHistoryNavigation);
+    activeRequest?.abort();
+    activeRequest = undefined;
+  });
+
+  return {
+    configuration,
+    draft,
+    editing,
+    activeTabId,
+    activeTab,
+    busy,
+    message,
+    warning,
+    canSave,
+    startEditingConfiguration,
+    cancelConfigurationChanges,
+    addTab,
+    removeTab,
+    moveTab,
+    reloadConfiguration,
+    saveConfigurationChanges,
+    getTabPath,
+    navigateToTab,
+  };
+}

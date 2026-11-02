@@ -1,22 +1,46 @@
+import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { mkdir, open, writeFile } from "node:fs/promises";
+import { mkdir, open, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Value } from "typebox/value";
-import { parseDocument, stringify } from "yaml";
+import { isMap, isSeq, parseDocument, stringify, type YAMLSeq } from "yaml";
 
 import {
   type Configuration,
   type ConfigurationResponse,
-  ConfigurationSchema,
+  isConfiguration,
+  LegacyConfigurationSchema,
+  type SaveConfiguration,
 } from "../shared/configuration.ts";
 
 const maximumBytes = 16 * 1024;
-const defaultConfiguration: Configuration = { version: 1, title: "Merlin" };
+const defaultConfiguration: Configuration = {
+  version: 2,
+  title: "Merlin",
+  tabs: [{ id: "home", name: "Home" }],
+};
 
-export function parseConfiguration(source: string): Configuration {
+export class ConfigurationConflictError extends Error {
+  statusCode = 409;
+  constructor() {
+    super("Configuration changed. Cancel and reload before saving again.");
+  }
+}
+
+export class ConfigurationUnavailableError extends Error {
+  statusCode = 503;
+  constructor() {
+    super(
+      "Cannot save while config.yaml is missing or invalid. Fix the file and reload.",
+    );
+  }
+}
+
+function readDocument(source: string) {
   if (Buffer.byteLength(source, "utf8") > maximumBytes) {
     throw new Error("Configuration exceeds the 16 KiB limit.");
   }
+
   const document = parseDocument(source, {
     version: "1.2",
     schema: "core",
@@ -24,6 +48,7 @@ export function parseConfiguration(source: string): Configuration {
     stringKeys: true,
     prettyErrors: false,
   });
+
   if (
     document.errors.length ||
     document.warnings.length ||
@@ -33,24 +58,42 @@ export function parseConfiguration(source: string): Configuration {
       "Configuration must be a single valid YAML 1.2 document without custom tags.",
     );
   }
-  // This small configuration needs no aliases; reject them before expansion.
-  const configuration: unknown = document.toJS({ maxAliasCount: 0 });
-  if (!Value.Check(ConfigurationSchema, configuration)) {
+  return document;
+}
+
+export function parseConfiguration(source: string): Configuration {
+  const configuration: unknown = readDocument(source).toJS({
+    maxAliasCount: 0,
+  });
+
+  if (Value.Check(LegacyConfigurationSchema, configuration)) {
+    return {
+      ...configuration,
+      version: 2,
+      tabs: [{ id: "home", name: "Home" }],
+    };
+  }
+  if (!isConfiguration(configuration)) {
     throw new Error(
-      "Configuration requires version: 1 and a title of 1–80 visible characters, with no extra fields.",
+      "Configuration requires version: 2, a title and 1–32 tabs with unique IDs and name-based URLs (api/assets are reserved).",
     );
   }
   return configuration;
 }
 
+function revisionOf(source: string): string {
+  return createHash("sha256").update(source).digest("hex");
+}
+
 export async function createConfigurationStore(dataDir: string) {
   await mkdir(dataDir, { recursive: true, mode: 0o700 });
+
   const filePath = join(dataDir, "config.yaml");
+
   try {
     await writeFile(
       filePath,
-      "# Shared homepage settings. Edit, then refresh the page.\n" +
-        stringify(defaultConfiguration),
+      "# Shared homepage settings.\n" + stringify(defaultConfiguration),
       { flag: "wx", mode: 0o600 },
     );
   } catch (error) {
@@ -65,21 +108,24 @@ export async function createConfigurationStore(dataDir: string) {
     }
   }
 
-  async function readConfiguration(): Promise<Configuration> {
-    // Open once, reject symlinks/special files, and bound reads even if it grows.
+  async function readSource(): Promise<string> {
     const file = await open(
       filePath,
       constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
     );
+
     try {
       const stat = await file.stat();
+
       if (!stat.isFile() || stat.size > maximumBytes) {
         throw new Error(
           "config.yaml must be a regular file no larger than 16 KiB.",
         );
       }
+
       const buffer = Buffer.alloc(maximumBytes + 1);
       let totalBytes = 0;
+
       while (totalBytes < buffer.length) {
         const { bytesRead } = await file.read(
           buffer,
@@ -87,22 +133,32 @@ export async function createConfigurationStore(dataDir: string) {
           buffer.length - totalBytes,
           null,
         );
+
         if (!bytesRead) break;
         totalBytes += bytesRead;
       }
-      return parseConfiguration(
-        new TextDecoder("utf-8", { fatal: true }).decode(
-          buffer.subarray(0, totalBytes),
-        ),
+      if (totalBytes > maximumBytes)
+        throw new Error("Configuration exceeds the 16 KiB limit.");
+      return new TextDecoder("utf-8", { fatal: true }).decode(
+        buffer.subarray(0, totalBytes),
       );
     } finally {
       await file.close();
     }
   }
 
-  let lastValid: Configuration;
+  function snapshot(source: string): ConfigurationResponse {
+    return {
+      configuration: parseConfiguration(source),
+      revision: revisionOf(source),
+      warning: null,
+    };
+  }
+
+  let lastValid: ConfigurationResponse;
+
   try {
-    lastValid = await readConfiguration();
+    lastValid = snapshot(await readSource());
   } catch (error) {
     throw new Error(
       "Cannot load config.yaml. Fix the YAML before starting Merlin.",
@@ -110,27 +166,116 @@ export async function createConfigurationStore(dataDir: string) {
     );
   }
 
-  let pendingLoad: Promise<ConfigurationResponse> | undefined;
-  async function load(): Promise<ConfigurationResponse> {
-    try {
-      lastValid = await readConfiguration();
-      return { configuration: lastValid, warning: null };
-    } catch {
-      return {
-        configuration: lastValid,
-        warning:
-          "Could not load config.yaml. Using the last valid configuration; fix the file and refresh.",
-      };
-    }
+  // Serialize reads and writes for this single-instance service.
+  let queue: Promise<unknown> = Promise.resolve();
+
+  function serialize<Result>(
+    operation: () => Promise<Result>,
+  ): Promise<Result> {
+    const result = queue.then(operation);
+
+    queue = result.catch(() => undefined);
+    return result;
   }
 
   return {
     load(): Promise<ConfigurationResponse> {
-      // Concurrent refreshes share one read and cannot apply results out of order.
-      pendingLoad ??= load().finally(() => {
-        pendingLoad = undefined;
+      return serialize(async () => {
+        try {
+          lastValid = snapshot(await readSource());
+          return lastValid;
+        } catch {
+          return {
+            ...lastValid,
+            warning:
+              "Could not load config.yaml. Using the last valid configuration; fix the file and refresh.",
+          };
+        }
       });
-      return pendingLoad;
+    },
+    save(update: SaveConfiguration): Promise<ConfigurationResponse> {
+      return serialize(async () => {
+        if (!isConfiguration(update.configuration)) {
+          throw Object.assign(
+            new Error("Invalid configuration or duplicate tab IDs."),
+            { statusCode: 400 },
+          );
+        }
+
+        let source: string;
+
+        try {
+          source = await readSource();
+          parseConfiguration(source);
+        } catch {
+          throw new ConfigurationUnavailableError();
+        }
+        if (revisionOf(source) !== update.revision)
+          throw new ConfigurationConflictError();
+
+        // Modify the YAML document so existing comments survive. Reuse tab nodes
+        // by ID so their comments follow them when tabs are renamed/reordered.
+        const document = readDocument(source);
+        const oldTabs = document.get("tabs", true);
+        const tabs: YAMLSeq = document.createNode(update.configuration.tabs);
+
+        if (isSeq(oldTabs)) {
+          for (const [index, tab] of update.configuration.tabs.entries()) {
+            const existing = oldTabs.items.find(
+              (node) => isMap(node) && node.get("id") === tab.id,
+            );
+
+            if (isMap(existing)) {
+              existing.set("name", tab.name);
+              tabs.items[index] = existing;
+            }
+          }
+          if (oldTabs.commentBefore !== undefined)
+            tabs.commentBefore = oldTabs.commentBefore;
+          if (oldTabs.comment !== undefined) tabs.comment = oldTabs.comment;
+        }
+        document.set("version", 2);
+        document.set("title", update.configuration.title);
+        document.set("tabs", tabs);
+
+        const nextSource = document.toString();
+        const result = snapshot(nextSource);
+        const temporaryPath = join(dataDir, `.config-${randomUUID()}.tmp`);
+
+        try {
+          const temporary = await open(temporaryPath, "wx", 0o600);
+
+          try {
+            await temporary.writeFile(nextSource, "utf8");
+            await temporary.sync();
+          } finally {
+            await temporary.close();
+          }
+          // Catch manual edits made while preparing the replacement.
+          if (revisionOf(await readSource()) !== update.revision)
+            throw new ConfigurationConflictError();
+          await rename(temporaryPath, filePath);
+          lastValid = result;
+
+          const directory = await open(dataDir, constants.O_RDONLY);
+
+          try {
+            await directory.sync();
+          } finally {
+            await directory.close();
+          }
+          return result;
+        } finally {
+          await unlink(temporaryPath).catch((error: unknown) => {
+            if (!(
+              error instanceof Error &&
+              "code" in error &&
+              error.code === "ENOENT"
+            ))
+              throw error;
+          });
+        }
+      });
     },
   };
 }

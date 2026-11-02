@@ -1,9 +1,17 @@
 import type { TypeBoxTypeProvider } from "@fastify/type-provider-typebox";
 import Fastify from "fastify";
 
-import { ConfigurationResponseSchema } from "../shared/configuration.ts";
+import {
+  ConfigurationResponseSchema,
+  SaveConfigurationSchema,
+  tabPagePath,
+} from "../shared/configuration.ts";
 import type { ServerConfig } from "./config.ts";
-import { createConfigurationStore } from "./configuration.ts";
+import {
+  ConfigurationConflictError,
+  ConfigurationUnavailableError,
+  createConfigurationStore,
+} from "./configuration.ts";
 import { loadStaticAssets } from "./static.ts";
 
 const contentSecurityPolicy = [
@@ -29,6 +37,13 @@ export async function createApp(config: ServerConfig) {
     requestTimeout: 10000,
     connectionTimeout: 10000,
     keepAliveTimeout: 5000,
+    ajv: {
+      customOptions: {
+        coerceTypes: false,
+        removeAdditional: false,
+        useDefaults: false,
+      },
+    },
   }).withTypeProvider<TypeBoxTypeProvider>();
 
   app.addHook("onRequest", async (request, reply) => {
@@ -45,6 +60,8 @@ export async function createApp(config: ServerConfig) {
     if (
       request.headers.host !== authority ||
       (request.headers.origin !== undefined &&
+        request.headers.origin !== config.publicOrigin) ||
+      (["POST", "PUT", "PATCH", "DELETE"].includes(request.method) &&
         request.headers.origin !== config.publicOrigin) ||
       request.headers["sec-fetch-site"] === "cross-site"
     ) {
@@ -75,9 +92,32 @@ export async function createApp(config: ServerConfig) {
     async () => configurationStore.load(),
   );
 
+  app.put(
+    "/api/configuration",
+    {
+      schema: {
+        body: SaveConfigurationSchema,
+        response: { 200: ConfigurationResponseSchema },
+      },
+    },
+    async (request) => configurationStore.save(request.body),
+  );
+
   app.get("/*", async (request, reply) => {
     const pathname = request.url.split("?", 1)[0] ?? "";
-    const asset = assets.get(pathname);
+    let asset = assets.get(pathname);
+
+    if (!asset && /^\/[^/]+$/.test(pathname)) {
+      const current = await configurationStore.load();
+
+      if (
+        current.configuration.tabs.some(
+          (tab) => tabPagePath(tab.name) === pathname,
+        )
+      ) {
+        asset = assets.get("/");
+      }
+    }
     if (!asset) return reply.code(404).send({ error: "Not found." });
     return reply
       .type(asset.contentType)
@@ -89,6 +129,13 @@ export async function createApp(config: ServerConfig) {
     reply.code(404).send({ error: "Not found." }),
   );
   app.setErrorHandler(async (error, _request, reply) => {
+    if (
+      error instanceof ConfigurationConflictError ||
+      error instanceof ConfigurationUnavailableError
+    ) {
+      return reply.code(error.statusCode).send({ error: error.message });
+    }
+
     const status =
       error instanceof Error &&
       "statusCode" in error &&
@@ -97,6 +144,7 @@ export async function createApp(config: ServerConfig) {
       error.statusCode < 500
         ? error.statusCode
         : 500;
+
     return reply.code(status).send({
       error: status === 500 ? "Internal server error." : "Invalid request.",
     });

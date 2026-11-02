@@ -1,0 +1,257 @@
+import {
+  mkdtemp,
+  open,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stringify } from "yaml";
+
+import {
+  type Configuration,
+  isConfiguration,
+  tabPagePath,
+} from "../shared/configuration.ts";
+import { createConfigurationStore } from "./configuration.ts";
+
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const original = await importOriginal<typeof import("node:fs/promises")>();
+
+  return {
+    ...original,
+    rename: vi.fn(original.rename),
+    open: vi.fn(original.open),
+  };
+});
+
+const configuration: Configuration = {
+  version: 2,
+  title: "Merlin",
+  tabs: [{ id: "home", name: "Home" }],
+};
+let directory: string;
+let filePath: string;
+
+beforeEach(async () => {
+  directory = await mkdtemp(join(tmpdir(), "merlin-save-"));
+  filePath = join(directory, "config.yaml");
+});
+afterEach(async () => {
+  vi.clearAllMocks();
+  await rm(directory, { recursive: true, force: true });
+});
+
+describe("Tab configuration", () => {
+  it("allows 16 characters and rejects 17 for page titles and tab names", () => {
+    const valid = {
+      ...configuration,
+      title: "a".repeat(16),
+      tabs: [{ id: "home", name: "b".repeat(16) }],
+    };
+
+    expect(isConfiguration(valid)).toBe(true);
+    expect(isConfiguration({ ...valid, title: "a".repeat(17) })).toBe(false);
+    expect(
+      isConfiguration({
+        ...valid,
+        tabs: [{ id: "home", name: "b".repeat(17) }],
+      }),
+    ).toBe(false);
+  });
+  it("builds name-based paths and rejects ambiguous or reserved names", () => {
+    expect(tabPagePath("My Work")).toBe("/my-work");
+    expect(tabPagePath("  Work & Notes  ")).toBe("/work-notes");
+    expect(tabPagePath("花")).toBe("/%E8%8A%B1");
+    for (const tabs of [
+      [
+        { id: "first", name: "My Work" },
+        { id: "second", name: "my-work" },
+      ],
+      [{ id: "first", name: "!!!" }],
+      [{ id: "first", name: "API" }],
+      [{ id: "first", name: "Assets" }],
+    ]) {
+      expect(isConfiguration({ ...configuration, tabs })).toBe(false);
+    }
+  });
+  it.each([
+    [],
+    [
+      { id: "home", name: "Home" },
+      { id: "home", name: "Duplicate" },
+    ],
+    [{ id: "../private", name: "Unsafe" }],
+    [{ id: "home", name: " " }],
+    Array.from({ length: 33 }, (_unused, index) => ({
+      id: `tab-${index}`,
+      name: "Tab",
+    })),
+  ])("rejects empty/duplicate/invalid/excess tabs", (tabs) => {
+    expect(isConfiguration({ ...configuration, tabs })).toBe(false);
+  });
+});
+
+describe("Revision-safe configuration writes", () => {
+  it("upgrades legacy YAML only on Save and preserves comments across reorder/rename", async () => {
+    const source = "# My homepage\nversion: 1\ntitle: Merlin # My title\n";
+
+    await writeFile(filePath, source);
+
+    const store = await createConfigurationStore(directory);
+    const loaded = await store.load();
+
+    expect(await readFile(filePath, "utf8")).toBe(source);
+
+    const saved = await store.save({
+      revision: loaded.revision,
+      configuration: {
+        ...loaded.configuration,
+        title: "Avalon",
+        tabs: [
+          { id: "home", name: "Personal" },
+          { id: "work", name: "Work" },
+        ],
+      },
+    });
+
+    expect(saved.revision).not.toBe(loaded.revision);
+    expect(await readFile(filePath, "utf8")).toContain("# My title");
+    expect(await readFile(filePath, "utf8")).toContain("# My homepage");
+
+    const commented = (await readFile(filePath, "utf8")).replace(
+      "name: Personal",
+      "name: Personal # Tab note",
+    );
+
+    await writeFile(filePath, commented);
+
+    const current = await store.load();
+    const reordered = {
+      ...current.configuration,
+      tabs: [
+        { id: "work", name: "Office" },
+        { id: "home", name: "Private" },
+      ],
+    };
+
+    await store.save({ configuration: reordered, revision: current.revision });
+    expect(await readFile(filePath, "utf8")).toContain("# Tab note");
+
+    const restarted = await createConfigurationStore(directory);
+
+    expect((await restarted.load()).configuration).toEqual(reordered);
+  });
+
+  it("allows exactly one of two concurrent saves from the same revision", async () => {
+    const store = await createConfigurationStore(directory);
+    const loaded = await store.load();
+    const first = store.save({
+      configuration: { ...configuration, title: "First" },
+      revision: loaded.revision,
+    });
+    const second = store.save({
+      configuration: { ...configuration, title: "Second" },
+      revision: loaded.revision,
+    });
+    const outcomes = await Promise.allSettled([first, second]);
+
+    expect(outcomes[0]?.status).toBe("fulfilled");
+    expect(outcomes[1]).toMatchObject({
+      status: "rejected",
+      reason: { statusCode: 409 },
+    });
+    expect((await store.load()).configuration.title).toBe("First");
+  });
+
+  it("detects even comment-only manual changes and never overwrites them", async () => {
+    const store = await createConfigurationStore(directory);
+    const loaded = await store.load();
+    const changed = "# External edit\n" + (await readFile(filePath, "utf8"));
+
+    await writeFile(filePath, changed);
+    await expect(
+      store.save({ configuration, revision: loaded.revision }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+    expect(await readFile(filePath, "utf8")).toBe(changed);
+  });
+
+  it("rechecks manual edits made while preparing the temporary file", async () => {
+    const store = await createConfigurationStore(directory);
+    const loaded = await store.load();
+    const original =
+      await vi.importActual<typeof import("node:fs/promises")>(
+        "node:fs/promises",
+      );
+    const externalSource = stringify({
+      ...configuration,
+      title: "Edited on disk",
+    });
+
+    vi.mocked(open).mockImplementation(async (path, flags, mode) => {
+      if (String(path).endsWith(".tmp"))
+        await writeFile(filePath, externalSource);
+      return original.open(path, flags, mode);
+    });
+    try {
+      await expect(
+        store.save({ configuration, revision: loaded.revision }),
+      ).rejects.toMatchObject({ statusCode: 409 });
+      expect(await readFile(filePath, "utf8")).toBe(externalSource);
+      expect(
+        (await readdir(directory)).filter((name) => name.endsWith(".tmp")),
+      ).toEqual([]);
+    } finally {
+      vi.mocked(open).mockImplementation(original.open);
+    }
+  });
+
+  it("leaves the original intact when replacement fails, cleans temporary files and permits retry", async () => {
+    const store = await createConfigurationStore(directory);
+    const loaded = await store.load();
+    const original = await readFile(filePath, "utf8");
+
+    vi.mocked(rename).mockRejectedValueOnce(
+      new Error("Simulated filesystem failure"),
+    );
+    await expect(
+      store.save({
+        configuration: { ...configuration, title: "Changed" },
+        revision: loaded.revision,
+      }),
+    ).rejects.toThrow("filesystem failure");
+    expect(await readFile(filePath, "utf8")).toBe(original);
+    expect(
+      (await readdir(directory)).filter((name) => name.endsWith(".tmp")),
+    ).toEqual([]);
+    expect(
+      (
+        await store.save({
+          configuration: { ...configuration, title: "Retry" },
+          revision: loaded.revision,
+        })
+      ).configuration.title,
+    ).toBe("Retry");
+  });
+
+  it("refuses saves over an invalid file or invalid tab data", async () => {
+    const store = await createConfigurationStore(directory);
+    const loaded = await store.load();
+
+    await expect(
+      store.save({
+        revision: loaded.revision,
+        configuration: { ...configuration, tabs: [] },
+      }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await writeFile(filePath, "title: [");
+    await expect(
+      store.save({ configuration, revision: loaded.revision }),
+    ).rejects.toMatchObject({ statusCode: 503 });
+    expect(await readFile(filePath, "utf8")).toBe("title: [");
+  });
+});

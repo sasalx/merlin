@@ -5,13 +5,16 @@ export async function checkHealth(signal: AbortSignal): Promise<void> {
     credentials: "omit",
     redirect: "error",
   });
+
   if (
     !response.ok ||
     !response.headers.get("content-type")?.startsWith("application/json")
   ) {
     throw new Error("Health response was unsuccessful.");
   }
+
   const payload: unknown = await response.json();
+
   if (
     typeof payload !== "object" ||
     payload === null ||

@@ -12,7 +12,9 @@ describe("Production HTTP boundary", () => {
 
   beforeAll(async () => {
     directory = await mkdtemp(join(tmpdir(), "homepage-http-"));
+
     const clientDir = join(directory, "client");
+
     await mkdir(join(clientDir, "assets"), { recursive: true });
     await mkdir(join(directory, "data"));
     await writeFile(
@@ -65,6 +67,7 @@ describe("Production HTTP boundary", () => {
 
   it("returns bounded, non-cacheable health without internal paths", async () => {
     const response = await app.inject({ url: "/api/health", headers });
+
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ status: "ok" });
     expect(response.headers["cache-control"]).toBe("no-store");
@@ -74,17 +77,27 @@ describe("Production HTTP boundary", () => {
 
   it("serves validated configuration and observes manual edits without restarting", async () => {
     const filePath = join(directory, "data", "config.yaml");
+
     await writeFile(filePath, "# Private comment\nversion: 1\ntitle: Avalon\n");
+
     const response = await app.inject({ url: "/api/configuration", headers });
+
     expect(response.statusCode).toBe(200);
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.json()).toEqual({
-      configuration: { version: 1, title: "Avalon" },
+      configuration: {
+        version: 2,
+        title: "Avalon",
+        tabs: [{ id: "home", name: "Home" }],
+      },
+      revision: expect.stringMatching(/^[a-f0-9]{64}$/),
       warning: null,
     });
     expect(response.body).not.toContain("Private comment");
     await writeFile(filePath, "version: 99\ntitle: Invalid\n");
+
     const fallback = await app.inject({ url: "/api/configuration", headers });
+
     expect(fallback.json().configuration.title).toBe("Avalon");
     expect(fallback.json().warning).toContain("last valid");
     await writeFile(filePath, "version: 1\ntitle: Merlin\n");
@@ -93,7 +106,7 @@ describe("Production HTTP boundary", () => {
     ).toBeNull();
   });
 
-  it("protects configuration with the same origin policy and provides no save route", async () => {
+  it("protects configuration with the same origin policy and only provides the PUT save route", async () => {
     expect(
       (
         await app.inject({
@@ -102,10 +115,15 @@ describe("Production HTTP boundary", () => {
         })
       ).statusCode,
     ).toBe(403);
-    for (const method of ["POST", "PUT", "PATCH", "DELETE"] as const) {
+    for (const method of ["POST", "PATCH", "DELETE"] as const) {
       expect(
-        (await app.inject({ method, url: "/api/configuration", headers }))
-          .statusCode,
+        (
+          await app.inject({
+            method,
+            url: "/api/configuration",
+            headers: { ...headers, origin: "http://homepage.test:3000" },
+          })
+        ).statusCode,
       ).toBe(404);
     }
     expect(
@@ -116,6 +134,7 @@ describe("Production HTTP boundary", () => {
   it("serves HTML and hashed assets with appropriate content and cache headers", async () => {
     for (const url of ["/", "/index.html", "/?reload=1"]) {
       const response = await app.inject({ url, headers });
+
       expect(response.statusCode).toBe(200);
       expect(response.body).toContain("<title>Homepage</title>");
       expect(response.headers["content-type"]).toContain("text/html");
@@ -129,6 +148,7 @@ describe("Production HTTP boundary", () => {
         url: `/assets/index-abcdefgh.${extension}`,
         headers,
       });
+
       expect(response.statusCode).toBe(200);
       expect(response.headers["content-type"]).toContain(contentType);
       expect(response.headers["cache-control"]).toContain("immutable");
@@ -137,15 +157,47 @@ describe("Production HTTP boundary", () => {
 
   it("supports HEAD without an asset body", async () => {
     const response = await app.inject({ method: "HEAD", url: "/", headers });
+
     expect(response.statusCode).toBe(200);
     expect(response.body).toBe("");
     expect(Number(response.headers["content-length"])).toBeGreaterThan(0);
+  });
+
+  it("serves direct links and refreshes only for known tab pages", async () => {
+    const filePath = join(directory, "data", "config.yaml");
+
+    await writeFile(
+      filePath,
+      "version: 2\ntitle: Merlin\ntabs:\n  - id: home\n    name: Home\n  - id: work\n    name: Work\n",
+    );
+    for (const url of ["/home", "/work", "/work?reload=1"]) {
+      const response = await app.inject({ url, headers });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["content-type"]).toContain("text/html");
+      expect(response.headers["cache-control"]).toBe("no-cache");
+    }
+
+    const head = await app.inject({
+      method: "HEAD",
+      url: "/work",
+      headers,
+    });
+
+    expect(head.statusCode).toBe(200);
+    expect(head.body).toBe("");
+    for (const url of ["/unknown", "/work/extra", "/%252e%252e", "/.env"]) {
+      expect((await app.inject({ url, headers })).statusCode).toBe(404);
+    }
+    await writeFile(filePath, "version: 1\ntitle: Merlin\n");
+    expect((await app.inject({ url: "/work", headers })).statusCode).toBe(404);
   });
 
   it.each(["/", "/api/health", "/not-found"])(
     "sets restrictive response headers on %s",
     async (url) => {
       const response = await app.inject({ url, headers });
+
       expect(response.headers["content-security-policy"]).toContain(
         "default-src 'none'",
       );
@@ -182,6 +234,7 @@ describe("Production HTTP boundary", () => {
       url: "/api/health",
       headers: requestHeaders,
     });
+
     expect(response.statusCode).toBe(403);
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.headers["access-control-allow-origin"]).toBeUndefined();
@@ -196,6 +249,7 @@ describe("Production HTTP boundary", () => {
         "x-forwarded-host": "evil.test",
       },
     });
+
     expect(response.statusCode).toBe(200);
   });
 
@@ -215,6 +269,7 @@ describe("Production HTTP boundary", () => {
     "does not expose files or replace missing paths with HTML: %s",
     async (url) => {
       const response = await app.inject({ url, headers });
+
       expect(response.statusCode).toBe(404);
       expect(response.body).not.toContain("must-not-be-served");
       expect(response.headers["cache-control"]).toBe("no-store");
@@ -228,8 +283,9 @@ describe("Production HTTP boundary", () => {
       const response = await app.inject({
         method,
         url: "/api/health",
-        headers,
+        headers: { ...headers, origin: "http://homepage.test:3000" },
       });
+
       expect(response.statusCode).toBe(404);
       expect(response.headers["access-control-allow-origin"]).toBeUndefined();
     },
@@ -245,5 +301,129 @@ describe("Production HTTP boundary", () => {
         clientDir: join(directory, "missing"),
       }),
     ).rejects.toThrow();
+  });
+
+  it("saves tabs, returns a new revision and rejects a second stale browser", async () => {
+    const loaded = (
+      await app.inject({ url: "/api/configuration", headers })
+    ).json();
+    const payload = {
+      revision: loaded.revision,
+      configuration: {
+        ...loaded.configuration,
+        tabs: [
+          { id: "work", name: "Work" },
+          { id: "home", name: "Home" },
+        ],
+      },
+    };
+    const saveHeaders = { ...headers, origin: "http://homepage.test:3000" };
+    const results = await Promise.all([
+      app.inject({
+        method: "PUT",
+        url: "/api/configuration",
+        headers: saveHeaders,
+        payload,
+      }),
+      app.inject({
+        method: "PUT",
+        url: "/api/configuration",
+        headers: saveHeaders,
+        payload: {
+          ...payload,
+          configuration: { ...payload.configuration, title: "Other window" },
+        },
+      }),
+    ]);
+
+    expect(results.map((response) => response.statusCode).sort()).toEqual([
+      200, 409,
+    ]);
+
+    const successful = results.find((response) => response.statusCode === 200)!;
+
+    expect(successful.headers["cache-control"]).toBe("no-store");
+    expect(successful.json().revision).not.toBe(loaded.revision);
+
+    const conflict = results.find((response) => response.statusCode === 409)!;
+
+    expect(conflict.json().error).toContain("reload");
+  });
+
+  it.each([
+    {},
+    { origin: "http://evil.test" },
+    { origin: "null" },
+    { origin: "http://homepage.test:3000", "sec-fetch-site": "cross-site" },
+    {
+      origin: "http://homepage.test:3000",
+      host: "evil.test",
+      "x-forwarded-host": "homepage.test:3000",
+    },
+  ])("rejects untrusted or missing save origin: %j", async (extraHeaders) => {
+    const response = await app.inject({
+      method: "PUT",
+      url: "/api/configuration",
+      headers: { ...headers, ...extraHeaders },
+      payload: {},
+    });
+
+    expect(response.statusCode).toBe(403);
+  });
+
+  it("rejects malformed, oversized and non-JSON updates without changing disk", async () => {
+    const loaded = (
+      await app.inject({ url: "/api/configuration", headers })
+    ).json();
+    const saveHeaders = { ...headers, origin: "http://homepage.test:3000" };
+
+    for (const configuration of [
+      { ...loaded.configuration, extra: true },
+      { ...loaded.configuration, title: 123 },
+      { ...loaded.configuration, tabs: [] },
+      {
+        ...loaded.configuration,
+        tabs: [
+          { id: "home", name: "One" },
+          { id: "home", name: "Two" },
+        ],
+      },
+    ]) {
+      const result = await app.inject({
+        method: "PUT",
+        url: "/api/configuration",
+        headers: saveHeaders,
+        payload: { configuration, revision: loaded.revision },
+      });
+
+      expect(result.statusCode).toBe(400);
+    }
+
+    const oversized = await app.inject({
+      method: "PUT",
+      url: "/api/configuration",
+      headers: saveHeaders,
+      payload: {
+        revision: loaded.revision,
+        configuration: { ...loaded.configuration, title: "a".repeat(20000) },
+      },
+    });
+
+    expect(oversized.statusCode).toBe(413);
+
+    const plainText = await app.inject({
+      method: "PUT",
+      url: "/api/configuration",
+      headers: { ...saveHeaders, "content-type": "text/plain" },
+      payload: "not JSON",
+    });
+
+    expect(plainText.statusCode).toBe(400);
+
+    const current = (
+      await app.inject({ url: "/api/configuration", headers })
+    ).json();
+
+    expect(current.revision).toBe(loaded.revision);
   });
 });

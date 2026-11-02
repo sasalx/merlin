@@ -49,6 +49,7 @@ describe("health check", () => {
 
   it("reports network failures and cancellation as failure", async () => {
     const controller = new AbortController();
+
     controller.abort();
     vi.stubGlobal(
       "fetch",

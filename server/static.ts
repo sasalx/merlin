@@ -8,7 +8,8 @@ interface StaticAsset {
 }
 
 // Only built entry points and hashed JS/CSS are exposed. Request paths are never
-// passed to the filesystem, and there is no SPA fallback or data-directory mount.
+// passed to the filesystem. app.ts also serves this HTML for known tab routes;
+// there is no general SPA fallback or data-directory mount.
 export async function loadStaticAssets(
   clientDir: string,
 ): Promise<Map<string, StaticAsset>> {
@@ -32,6 +33,7 @@ export async function loadStaticAssets(
   }
 
   await add("/", join(clientDir, "index.html"), "text/html; charset=utf-8");
+
   const index = assets.get("/");
 
   if (index) assets.set("/index.html", index);

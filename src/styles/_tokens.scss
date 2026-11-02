@@ -8,6 +8,7 @@ $colors: (
   text-muted: color.mix(#f8f8f2, #6272a4, 60%),
   accent: #bd93f9,
   border: #6272a4,
+  border-muted: color.mix(#6272a4, #282a36, 35%),
   danger: #ff5555,
   focus-ring: #8be9fd,
 );
@@ -23,14 +24,14 @@ $spacing: (
 
 $type: (
   family: (
-    "Segoe UI",
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    sans-serif,
+    ui-monospace,
+    "Cascadia Code",
+    "SFMono-Regular",
+    Consolas,
+    monospace,
   ),
   small: 0.8125rem,
-  body: 1rem,
+  body: 0.8125rem,
   title: clamp(1.75rem, 5vw, 2.5rem),
   line-height: 1.6,
 );
@@ -45,6 +46,6 @@ $type: (
   @include properties("color", $colors);
   @include properties("spacing", $spacing);
   @include properties("type", $type);
-  --radius-control: 8px;
-  --radius-panel: 16px;
+  --radius-control: 5px;
+  --radius-panel: 5px;
 }

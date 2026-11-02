@@ -10,10 +10,13 @@ let activeRequest: AbortController | undefined;
 
 async function refresh(): Promise<void> {
   const request = new AbortController();
+
   activeRequest?.abort();
   activeRequest = request;
   state.value = "checking";
+
   const timeout = setTimeout(() => request.abort(), 5000);
+
   try {
     await checkHealth(request.signal);
     if (activeRequest === request) state.value = "ready";
@@ -43,7 +46,7 @@ onBeforeUnmount(() => {
       <span v-else-if="state === 'ready'">Server connected</span>
       <span v-else>Server unavailable. Try again.</span>
     </p>
-    <BaseButton :busy="state === 'checking'" @click="refresh">
+    <BaseButton variant="quiet" :busy="state === 'checking'" @click="refresh">
       Check connection
     </BaseButton>
   </section>
@@ -56,8 +59,6 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--spacing-sp4);
-  padding-top: var(--spacing-sp6);
-  border-top: 1px solid var(--color-border);
   &__message {
     display: flex;
     align-items: center;

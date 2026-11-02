@@ -12,9 +12,14 @@ import {
 describe("YAML configuration validation", () => {
   it("reads comments and round-trips valid Unicode settings", () => {
     const configuration = { version: 1, title: "Merlin — 花" };
+
     expect(
       parseConfiguration("# Keep this comment\n" + stringify(configuration)),
-    ).toEqual(configuration);
+    ).toEqual({
+      ...configuration,
+      version: 2,
+      tabs: [{ id: "home", name: "Home" }],
+    });
   });
 
   it.each([
@@ -58,23 +63,37 @@ describe("Configuration file lifecycle", () => {
 
   it("creates defaults once and preserves manual edits, comments and settings across restart", async () => {
     const store = await createConfigurationStore(directory);
+
     expect(await store.load()).toEqual({
-      configuration: { version: 1, title: "Merlin" },
+      configuration: {
+        version: 2,
+        title: "Merlin",
+        tabs: [{ id: "home", name: "Home" }],
+      },
+      revision: expect.stringMatching(/^[a-f0-9]{64}$/),
       warning: null,
     });
+
     const source = "# My settings\nversion: 1\ntitle: Avalon # Keep this too\n";
+
     await writeFile(filePath, source);
     expect((await store.load()).configuration.title).toBe("Avalon");
+
     const restartedStore = await createConfigurationStore(directory);
+
     expect((await restartedStore.load()).configuration.title).toBe("Avalon");
     expect(await readFile(filePath, "utf8")).toBe(source);
   });
 
   it("keeps the last valid settings after an invalid edit and recovers after correction", async () => {
     await writeFile(filePath, "version: 1\ntitle: Avalon\n");
+
     const store = await createConfigurationStore(directory);
+
     await writeFile(filePath, "version: 2\ntitle: Broken\n");
+
     const result = await store.load();
+
     expect(result.configuration.title).toBe("Avalon");
     expect(result.warning).toContain("last valid");
     expect(await readFile(filePath, "utf8")).toContain("version: 2");
@@ -83,13 +102,19 @@ describe("Configuration file lifecycle", () => {
     );
     await writeFile(filePath, "version: 1\ntitle: Recovered\n");
     expect(await store.load()).toEqual({
-      configuration: { version: 1, title: "Recovered" },
+      configuration: {
+        version: 2,
+        title: "Recovered",
+        tabs: [{ id: "home", name: "Home" }],
+      },
+      revision: expect.stringMatching(/^[a-f0-9]{64}$/),
       warning: null,
     });
   });
 
   it("does not recreate a deleted file while running", async () => {
     const store = await createConfigurationStore(directory);
+
     await rm(filePath);
     expect((await store.load()).warning).toContain("Could not load");
     await expect(readFile(filePath)).rejects.toMatchObject({ code: "ENOENT" });
@@ -105,6 +130,7 @@ describe("Configuration file lifecycle", () => {
 
   it("rejects oversized files and invalid UTF-8 while retaining valid settings", async () => {
     const store = await createConfigurationStore(directory);
+
     await writeFile(filePath, Buffer.alloc(16 * 1024 + 1));
     expect((await store.load()).warning).not.toBeNull();
     await writeFile(filePath, Buffer.from([0xff]));
@@ -113,6 +139,7 @@ describe("Configuration file lifecycle", () => {
 
   it("rejects symbolic links without reading or overwriting their targets", async () => {
     const target = join(directory, "private.yaml");
+
     await writeFile(target, "version: 1\ntitle: Private\n");
     await symlink(target, filePath);
     await expect(createConfigurationStore(directory)).rejects.toThrow(
@@ -121,11 +148,14 @@ describe("Configuration file lifecycle", () => {
     expect(await readFile(target, "utf8")).toContain("Private");
   });
 
-  it("shares concurrent reads and observes the next edit on the next request", async () => {
+  it("serializes concurrent reads and observes the next edit on the next request", async () => {
     const store = await createConfigurationStore(directory);
+
     await writeFile(filePath, "version: 1\ntitle: First\n");
+
     const firstLoad = store.load();
-    expect(store.load()).toBe(firstLoad);
+
+    expect(await store.load()).toEqual(await firstLoad);
     expect((await firstLoad).configuration.title).toBe("First");
     await writeFile(filePath, "version: 1\ntitle: Second\n");
     expect((await store.load()).configuration.title).toBe("Second");
