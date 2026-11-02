@@ -4,7 +4,10 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   resolve: {
-    alias: { "~": fileURLToPath(new URL("./src", import.meta.url)) },
+    alias: {
+      "~": fileURLToPath(new URL("./src", import.meta.url)),
+      "~shared": fileURLToPath(new URL("./shared", import.meta.url)),
+    },
   },
   plugins: [vue()],
   build: { outDir: "dist/client", target: "es2022" },

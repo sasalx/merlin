@@ -72,6 +72,47 @@ describe("Production HTTP boundary", () => {
     expect(response.headers["access-control-allow-origin"]).toBeUndefined();
   });
 
+  it("serves validated configuration and observes manual edits without restarting", async () => {
+    const filePath = join(directory, "data", "config.yaml");
+    await writeFile(filePath, "# Private comment\nversion: 1\ntitle: Avalon\n");
+    const response = await app.inject({ url: "/api/configuration", headers });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.json()).toEqual({
+      configuration: { version: 1, title: "Avalon" },
+      warning: null,
+    });
+    expect(response.body).not.toContain("Private comment");
+    await writeFile(filePath, "version: 99\ntitle: Invalid\n");
+    const fallback = await app.inject({ url: "/api/configuration", headers });
+    expect(fallback.json().configuration.title).toBe("Avalon");
+    expect(fallback.json().warning).toContain("last valid");
+    await writeFile(filePath, "version: 1\ntitle: Merlin\n");
+    expect(
+      (await app.inject({ url: "/api/configuration", headers })).json().warning,
+    ).toBeNull();
+  });
+
+  it("protects configuration with the same origin policy and provides no save route", async () => {
+    expect(
+      (
+        await app.inject({
+          url: "/api/configuration",
+          headers: { host: "evil.test" },
+        })
+      ).statusCode,
+    ).toBe(403);
+    for (const method of ["POST", "PUT", "PATCH", "DELETE"] as const) {
+      expect(
+        (await app.inject({ method, url: "/api/configuration", headers }))
+          .statusCode,
+      ).toBe(404);
+    }
+    expect(
+      (await app.inject({ url: "/config.yaml", headers })).statusCode,
+    ).toBe(404);
+  });
+
   it("serves HTML and hashed assets with appropriate content and cache headers", async () => {
     for (const url of ["/", "/index.html", "/?reload=1"]) {
       const response = await app.inject({ url, headers });

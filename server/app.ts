@@ -1,6 +1,9 @@
+import type { TypeBoxTypeProvider } from "@fastify/type-provider-typebox";
 import Fastify from "fastify";
 
+import { ConfigurationResponseSchema } from "../shared/configuration.ts";
 import type { ServerConfig } from "./config.ts";
+import { createConfigurationStore } from "./configuration.ts";
 import { loadStaticAssets } from "./static.ts";
 
 const contentSecurityPolicy = [
@@ -17,6 +20,7 @@ const contentSecurityPolicy = [
 
 export async function createApp(config: ServerConfig) {
   const assets = await loadStaticAssets(config.clientDir);
+  const configurationStore = await createConfigurationStore(config.dataDir);
   const authority = new URL(config.publicOrigin).host;
   const app = Fastify({
     logger: false,
@@ -25,7 +29,7 @@ export async function createApp(config: ServerConfig) {
     requestTimeout: 10000,
     connectionTimeout: 10000,
     keepAliveTimeout: 5000,
-  });
+  }).withTypeProvider<TypeBoxTypeProvider>();
 
   app.addHook("onRequest", async (request, reply) => {
     reply.headers({
@@ -62,7 +66,13 @@ export async function createApp(config: ServerConfig) {
         },
       },
     },
-    async () => ({ status: "ok" }),
+    async () => ({ status: "ok" as const }),
+  );
+
+  app.get(
+    "/api/configuration",
+    { schema: { response: { 200: ConfigurationResponseSchema } } },
+    async () => configurationStore.load(),
   );
 
   app.get("/*", async (request, reply) => {

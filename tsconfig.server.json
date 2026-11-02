@@ -6,12 +6,12 @@
     "rewriteRelativeImportExtensions": true,
     "lib": ["ES2023"],
     "types": ["node"],
-    "rootDir": "server",
-    "outDir": "dist/server",
+    "rootDir": ".",
+    "outDir": "dist",
     "tsBuildInfoFile": "node_modules/.cache/server.tsbuildinfo",
     "declaration": true,
     "noEmitOnError": true
   },
-  "include": ["server/**/*.ts"],
+  "include": ["server/**/*.ts", "shared/**/*.ts"],
   "exclude": ["server/**/*.test.ts"]
 }

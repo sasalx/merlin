@@ -24,7 +24,11 @@
     "start:dev": "pnpm dev:client & pnpm dev:server"
   },
   "dependencies": {
-    "fastify": "5.12.7"
+    "@fastify/type-provider-typebox": "6.3.0",
+    "ajv-formats": "3.0.1",
+    "fastify": "5.12.7",
+    "typebox": "1.1.14",
+    "yaml": "2.8.3"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

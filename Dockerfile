@@ -9,6 +9,7 @@ COPY patches ./patches
 RUN pnpm install --frozen-lockfile
 COPY tsconfig*.json vite.config.ts vitest.config.ts index.html ./
 COPY src ./src
+COPY shared ./shared
 COPY server ./server
 COPY public ./public
 RUN pnpm typecheck && pnpm test && pnpm build
