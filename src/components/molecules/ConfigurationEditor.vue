@@ -20,6 +20,9 @@ defineEmits<{
   <form class="configuration-editor" @submit.prevent="$emit('save')">
     <fieldset :disabled="busy">
       <legend>Page settings</legend>
+      <p class="configuration-editor__desktop-note">
+        Arrange cards on a wider screen.
+      </p>
       <label for="homepage-title">Page title</label>
       <input
         id="homepage-title"
@@ -94,6 +97,9 @@ defineEmits<{
 
 <style scoped lang="scss">
 .configuration-editor {
+  &__desktop-note {
+    display: none;
+  }
   min-width: 0;
   padding: var(--spacing-sp4);
   border: 1px solid var(--color-border-muted);
@@ -184,6 +190,10 @@ defineEmits<{
   }
 }
 @media (max-width: 760px) {
+  .configuration-editor .configuration-editor__desktop-note {
+    display: block;
+    color: var(--color-warning);
+  }
   .configuration-editor input {
     font-size: 1rem;
   }

@@ -182,6 +182,8 @@ const showGridFixtures =
     align-items: center;
     min-height: 44px;
     color: var(--color-text-muted);
+    min-width: 44px;
+    justify-content: center;
     text-decoration: none;
     flex-shrink: 0;
     padding-inline: 0;
@@ -247,6 +249,13 @@ const showGridFixtures =
   }
   .tab-navigation {
     gap: var(--spacing-sp4);
+  }
+  .configuration-editor {
+    top: auto;
+    right: var(--spacing-sp2);
+    bottom: var(--spacing-sp2);
+    width: calc(100% - var(--spacing-sp4));
+    max-height: 65svh;
   }
 }
 </style>

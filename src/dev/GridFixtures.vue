@@ -51,6 +51,14 @@ function loadGridFixtures(): void {
   bottom: var(--spacing-sp4);
   z-index: 11;
 }
+@media (max-width: 760px) {
+  .grid-fixtures > button {
+    top: 72px;
+    bottom: auto;
+    right: var(--spacing-sp4);
+    left: auto;
+  }
+}
 .grid-fixture {
   display: flex;
   flex-direction: column;

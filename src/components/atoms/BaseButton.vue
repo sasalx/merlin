@@ -29,6 +29,7 @@ withDefaults(
 
 <style scoped lang="scss">
 .base-button {
+  min-width: 44px;
   min-height: 44px;
   padding: var(--spacing-sp2) var(--spacing-sp4);
   border: 1px solid var(--color-border);
