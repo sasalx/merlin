@@ -78,6 +78,23 @@ afterEach(() => {
 });
 
 describe("Configuration editing", () => {
+  it("keeps layout previews per tab and Cancel discards them", () => {
+    editor.startEditingConfiguration();
+    editor.updateTabLayout([{ id: "large", x: 0, y: 0, w: 2, h: 2 }]);
+    expect(editor.activeTab.value?.layout).toHaveLength(1);
+    editor.activeTabId.value = "work";
+    expect(editor.activeTab.value?.layout).toBeUndefined();
+    editor.updateTabLayout([{ id: "small", x: 2, y: 1, w: 1, h: 1 }]);
+    expect(editor.activeTab.value?.layout?.[0]?.id).toBe("small");
+    editor.activeTabId.value = "home";
+    expect(editor.activeTab.value?.layout?.[0]?.id).toBe("large");
+    editor.cancelConfigurationChanges();
+    expect(editor.activeTab.value?.layout).toBeUndefined();
+    expect(saveConfiguration).not.toHaveBeenCalled();
+    editor.updateTabLayout([{ id: "not-editable", x: 0, y: 0, w: 1, h: 1 }]);
+    expect(editor.activeTab.value?.layout).toBeUndefined();
+  });
+
   it("canonicalizes the homepage and selects a tab from its page URL", async () => {
     expect(window.location.pathname).toBe("/home");
     window.location.pathname = "/work";

@@ -4,7 +4,9 @@ import { loadConfiguration, saveConfiguration } from "~/api/configuration";
 import {
   type Configuration,
   type ConfigurationResponse,
+  type GridLayout,
   isConfiguration,
+  isValidGridLayout,
   tabPagePath,
 } from "~shared/configuration";
 
@@ -46,7 +48,11 @@ export function useConfiguration() {
       activeTabId.value = selected.id;
     } else {
       activeTabId.value = current.tabs[0]?.id ?? "home";
-      window.history.replaceState(null, "", getTabPath(activeTabId.value));
+      window.history.replaceState(
+        null,
+        "",
+        getTabPath(activeTabId.value) + (window.location.search ?? ""),
+      );
     }
   }
 
@@ -63,7 +69,11 @@ export function useConfiguration() {
     event.preventDefault();
     activeTabId.value = tabId;
     if (!editing.value && window.location.pathname !== getTabPath(tabId)) {
-      window.history.pushState(null, "", getTabPath(tabId));
+      window.history.pushState(
+        null,
+        "",
+        getTabPath(tabId) + (window.location.search ?? ""),
+      );
     }
   }
 
@@ -118,7 +128,11 @@ export function useConfiguration() {
         ) {
           activeTabId.value = result.configuration.tabs[0]?.id ?? "home";
         }
-        window.history.replaceState(null, "", getTabPath(activeTabId.value));
+        window.history.replaceState(
+          null,
+          "",
+          getTabPath(activeTabId.value) + (window.location.search ?? ""),
+        );
       } else {
         selectTabFromLocation(result.configuration);
       }
@@ -211,6 +225,16 @@ export function useConfiguration() {
     if (!editing.value) await requestConfiguration(false);
   }
 
+  function updateTabLayout(layout: GridLayout): void {
+    if (!draft.value || busy.value || !isValidGridLayout(layout)) return;
+
+    const tab = draft.value.tabs.find(
+      (candidate) => candidate.id === activeTabId.value,
+    );
+
+    if (tab) tab.layout = layout.map((item) => ({ ...item }));
+  }
+
   async function saveConfigurationChanges(): Promise<void> {
     if (canSave.value) await requestConfiguration(true);
   }
@@ -244,5 +268,6 @@ export function useConfiguration() {
     saveConfigurationChanges,
     getTabPath,
     navigateToTab,
+    updateTabLayout,
   };
 }

@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { defineAsyncComponent } from "vue";
+
 import BaseButton from "~/components/atoms/BaseButton.vue";
 import BaseIcon from "~/components/atoms/BaseIcon.vue";
 import ConfigurationEditor from "~/components/molecules/ConfigurationEditor.vue";
-import ServiceStatus from "~/components/molecules/ServiceStatus.vue";
 
 import { useConfiguration } from "~/composables/useConfiguration";
 
@@ -11,6 +12,7 @@ const {
   draft,
   editing,
   activeTabId,
+  activeTab,
   busy,
   message,
   warning,
@@ -24,7 +26,19 @@ const {
   saveConfigurationChanges,
   getTabPath,
   navigateToTab,
+  updateTabLayout,
 } = useConfiguration();
+
+const DashboardGrid = defineAsyncComponent(
+  () => import("~/components/organisms/DashboardGrid.vue"),
+);
+// TODO: Remove this dev-only loader and query flag once real widgets cover grid testing.
+const GridFixtures = import.meta.env.DEV
+  ? defineAsyncComponent(() => import("~/dev/GridFixtures.vue"))
+  : undefined;
+const showGridFixtures =
+  import.meta.env.DEV &&
+  new URLSearchParams(window.location.search).has("grid-fixtures");
 </script>
 
 <template>
@@ -39,10 +53,13 @@ const {
         <img src="/merlin-logo.svg" width="28" height="28" alt="" />
       </a>
       <nav v-if="configuration" class="tab-navigation" aria-label="Tabs">
+        <!-- TODO: Remove fixture query propagation when GridFixtures is retired. -->
         <a
           v-for="tab in configuration.tabs"
           :key="tab.id"
-          :href="getTabPath(tab.id)"
+          :href="
+            getTabPath(tab.id) + (showGridFixtures ? '?grid-fixtures=1' : '')
+          "
           :aria-current="activeTabId === tab.id ? 'page' : undefined"
           @click="navigateToTab($event, tab.id)"
         >
@@ -78,11 +95,23 @@ const {
           Reload
         </BaseButton>
       </div>
-      <div class="workspace" :class="{ 'workspace--editing': editing }">
-        <section class="status-panel" aria-labelledby="status-title">
-          <h1 id="status-title">Server status</h1>
-          <ServiceStatus />
-        </section>
+      <div class="workspace">
+        <!-- TODO: Remove this dev-only branch when real widgets replace the fixture cards. -->
+        <GridFixtures
+          v-if="showGridFixtures && GridFixtures"
+          :key="activeTabId"
+          :layout="activeTab?.layout ?? []"
+          :editable="editing && !busy"
+          @change="updateTabLayout"
+        />
+        <DashboardGrid
+          v-else-if="activeTab?.layout?.length"
+          :key="`${activeTabId}:${activeTab.layout.map((item) => item.id).join(',')}`"
+          :layout="activeTab.layout"
+          :editable="editing && !busy"
+          @change="updateTabLayout"
+        />
+        <div v-else class="empty-page" />
         <ConfigurationEditor
           v-if="draft"
           v-model="draft"
@@ -171,35 +200,42 @@ const {
 }
 .workspace {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--spacing-sp6);
-  &--editing {
-    grid-template-columns: minmax(0, 1fr) 360px;
-  }
+}
+.configuration-editor {
+  position: fixed;
+  top: 80px;
+  right: var(--spacing-sp4);
+  z-index: 10;
+  width: min(360px, calc(100% - var(--spacing-sp8)));
+  max-height: calc(100svh - 80px - var(--spacing-sp4));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .configuration-message {
+  position: fixed;
+  left: 50%;
+  bottom: var(--spacing-sp4);
+  transform: translateX(-50%);
+  z-index: 12;
+  width: max-content;
+  max-width: calc(100% - var(--spacing-sp8));
+  padding: var(--spacing-sp2) var(--spacing-sp4);
+  border: 1px solid var(--color-border-muted);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--spacing-sp3);
-  margin-bottom: var(--spacing-sp4);
   color: var(--color-text-muted);
   font-size: var(--type-small);
   overflow-wrap: anywhere;
 }
-.status-panel {
-  width: min(100%, 360px);
-  padding: var(--spacing-sp4);
-  border: 1px solid var(--color-border-muted);
-  border-radius: var(--radius-control);
-  h1 {
-    margin-bottom: var(--spacing-sp3);
-    color: var(--color-text-muted);
-    font-size: var(--type-small);
-    font-weight: 400;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-  }
+.empty-page {
+  min-height: 1px;
 }
 @media (max-width: 760px) {
   .shell {
@@ -211,12 +247,6 @@ const {
   }
   .tab-navigation {
     gap: var(--spacing-sp4);
-  }
-  .workspace--editing {
-    grid-template-columns: minmax(0, 1fr);
-    .configuration-editor {
-      order: -1;
-    }
   }
 }
 </style>

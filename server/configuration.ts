@@ -227,6 +227,9 @@ export async function createConfigurationStore(dataDir: string) {
 
             if (isMap(existing)) {
               existing.set("name", tab.name);
+              if (tab.layout !== undefined)
+                existing.set("layout", document.createNode(tab.layout));
+              else existing.delete("layout");
               tabs.items[index] = existing;
             }
           }

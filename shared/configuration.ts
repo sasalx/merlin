@@ -12,10 +12,28 @@ export const LegacyConfigurationSchema = Type.Object(
   { additionalProperties: false },
 );
 
+export const gridColumns = 12;
+export const maximumGridRows = 64;
+
+const GridLayoutSchema = Type.Array(
+  Type.Object(
+    {
+      id: Type.String({ pattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$" }),
+      x: Type.Integer({ minimum: 0, maximum: gridColumns - 1 }),
+      y: Type.Integer({ minimum: 0, maximum: maximumGridRows - 1 }),
+      w: Type.Integer({ minimum: 1, maximum: gridColumns }),
+      h: Type.Integer({ minimum: 1, maximum: maximumGridRows }),
+    },
+    { additionalProperties: false },
+  ),
+  { maxItems: 64 },
+);
+
 export const TabSchema = Type.Object(
   {
     id: Type.String({ pattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$" }),
     name: titleSchema,
+    layout: Type.Optional(GridLayoutSchema),
   },
   { additionalProperties: false },
 );
@@ -30,6 +48,28 @@ export const ConfigurationSchema = Type.Object(
 );
 
 export type Configuration = Static<typeof ConfigurationSchema>;
+export type GridLayout = NonNullable<Configuration["tabs"][number]["layout"]>;
+
+export function isValidGridLayout(layout: unknown): layout is GridLayout {
+  return (
+    Value.Check(GridLayoutSchema, layout) &&
+    new Set(layout.map((item) => item.id)).size === layout.length &&
+    layout.every(
+      (item, index) =>
+        item.x + item.w <= gridColumns &&
+        item.y + item.h <= maximumGridRows &&
+        layout
+          .slice(index + 1)
+          .every(
+            (other) =>
+              item.x + item.w <= other.x ||
+              other.x + other.w <= item.x ||
+              item.y + item.h <= other.y ||
+              other.y + other.h <= item.y,
+          ),
+    )
+  );
+}
 
 export function tabPagePath(name: string): string {
   const slug = name
@@ -50,7 +90,8 @@ export function isConfiguration(value: unknown): value is Configuration {
       value.tabs.length &&
     value.tabs.every(
       (tab) => !["/", "/api", "/assets"].includes(tabPagePath(tab.name)),
-    )
+    ) &&
+    value.tabs.every((tab) => isValidGridLayout(tab.layout ?? []))
   );
 }
 

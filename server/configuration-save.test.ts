@@ -15,6 +15,7 @@ import { stringify } from "yaml";
 import {
   type Configuration,
   isConfiguration,
+  isValidGridLayout,
   tabPagePath,
 } from "../shared/configuration.ts";
 import { createConfigurationStore } from "./configuration.ts";
@@ -47,6 +48,33 @@ afterEach(async () => {
 });
 
 describe("Tab configuration", () => {
+  it("accepts the required grid gap and rejects overlaps, invalid bounds and identifiers", () => {
+    const layout = [
+      { id: "large", x: 0, y: 0, w: 2, h: 2 },
+      { id: "small", x: 2, y: 1, w: 1, h: 1 },
+    ];
+
+    expect(isValidGridLayout(layout)).toBe(true);
+    for (const invalid of [
+      [{ id: "bad", x: -1, y: 0, w: 1, h: 1 }],
+      [{ id: "bad", x: 0.5, y: 0, w: 1, h: 1 }],
+      [{ id: "bad", x: 11, y: 0, w: 2, h: 1 }],
+      [{ id: "bad", x: 0, y: 63, w: 1, h: 2 }],
+      [{ id: "bad", x: 0, y: 0, w: 0, h: 1 }],
+      [{ id: "bad", x: 0, y: 0, w: 1, h: 1, content: "<script>" }],
+      [layout[0], { ...layout[1], x: 1 }],
+      [layout[0], { ...layout[1], id: "large" }],
+    ]) {
+      expect(isValidGridLayout(invalid)).toBe(false);
+      expect(
+        isConfiguration({
+          ...configuration,
+          tabs: [{ id: "home", name: "Home", layout: invalid }],
+        }),
+      ).toBe(false);
+    }
+  });
+
   it("allows 16 characters and rejects 17 for page titles and tab names", () => {
     const valid = {
       ...configuration,
@@ -97,6 +125,47 @@ describe("Tab configuration", () => {
 });
 
 describe("Revision-safe configuration writes", () => {
+  it("persists grid coordinates through the existing comment-preserving save and restart", async () => {
+    await writeFile(
+      filePath,
+      "# Keep settings\nversion: 2\ntitle: Merlin\ntabs:\n  - id: home\n    name: Home # Keep tab\n",
+    );
+
+    const store = await createConfigurationStore(directory);
+    const loaded = await store.load();
+    const layout = [
+      { id: "large", x: 0, y: 0, w: 2, h: 2 },
+      { id: "small", x: 2, y: 1, w: 1, h: 1 },
+    ];
+    const updated = {
+      ...loaded.configuration,
+      tabs: [{ id: "home", name: "Home", layout }],
+    };
+
+    await store.save({ configuration: updated, revision: loaded.revision });
+
+    const restarted = await createConfigurationStore(directory);
+
+    expect((await restarted.load()).configuration.tabs[0]?.layout).toEqual(
+      layout,
+    );
+    expect(await readFile(filePath, "utf8")).toContain("# Keep tab");
+    expect(await readFile(filePath, "utf8")).toContain("# Keep settings");
+
+    const current = await restarted.load();
+
+    await restarted.save({
+      configuration: {
+        ...current.configuration,
+        tabs: [{ id: "home", name: "Home" }],
+      },
+      revision: current.revision,
+    });
+    expect(
+      (await restarted.load()).configuration.tabs[0]?.layout,
+    ).toBeUndefined();
+  });
+
   it("upgrades legacy YAML only on Save and preserves comments across reorder/rename", async () => {
     const source = "# My homepage\nversion: 1\ntitle: Merlin # My title\n";
 

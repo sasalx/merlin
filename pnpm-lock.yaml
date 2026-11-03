@@ -181,6 +181,9 @@ importers:
       fastify:
         specifier: 5.12.7
         version: 5.12.7
+      gridstack:
+        specifier: 14.0.0
+        version: 14.0.0
       typebox:
         specifier: 1.1.14
         version: 1.1.14
@@ -970,6 +973,9 @@ packages:
   globals@17.13.0:
     resolution: {integrity: sha512-RwMTC61u7hrG3ZJMkZQOK4JLJrKS8QtoTii63EmWvFXHqycY9FObBJQCbsLxSO8kjKhWE5kV1GC+Vb1g3RI0Zg==}
     engines: {node: '>=18'}
+
+  gridstack@14.0.0:
+    resolution: {integrity: sha512-jkoGugExoCUHNbC3IMQEHUtf3+quii8BI+tTsP8h0bpHjf3Jr3KdCUbHpmqGz3VVHEb5tqciL6foBLum8/32FQ==}
 
   hashery@1.5.1:
     resolution: {integrity: sha512-iZyKG96/JwPz1N55vj2Ie2vXbhu440zfUfJvSwEqEbeLluk7NnapfGqa7LH0mOsnDxTF85Mx8/dyR6HfqcbmbQ==}
@@ -2210,6 +2216,8 @@ snapshots:
       is-glob: 4.0.3
 
   globals@17.13.0: {}
+
+  gridstack@14.0.0: {}
 
   hashery@1.5.1:
     dependencies:
