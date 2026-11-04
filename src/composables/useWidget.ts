@@ -31,7 +31,9 @@ export function useWidget(
   }
 
   async function loadWidget(): Promise<void> {
-    if (!mounted || !visible || !isActive()) return;
+    if (!mounted || !visible || !isActive()) {
+      return;
+    }
     activeRequest?.abort();
 
     const request = new AbortController();
@@ -43,21 +45,28 @@ export function useWidget(
     data.value = undefined;
 
     try {
-      if (!loader) throw new Error("Unsupported widget type.");
+      if (!loader) {
+        throw new Error("Unsupported widget type.");
+      }
 
       const module = await loader();
 
-      if (activeRequest !== request || request.signal.aborted) return;
+      if (activeRequest !== request || request.signal.aborted) {
+        return;
+      }
 
       const result = await module.loadData?.(request.signal);
 
-      if (activeRequest !== request || request.signal.aborted) return;
+      if (activeRequest !== request || request.signal.aborted) {
+        return;
+      }
       component.value = module.component;
       data.value = result;
       state.value = "ready";
     } catch {
-      if (activeRequest === request && !request.signal.aborted)
+      if (activeRequest === request && !request.signal.aborted) {
         state.value = "error";
+      }
     }
   }
 
@@ -81,11 +90,17 @@ export function useWidget(
   onMounted(() => {
     mounted = true;
     observer = new IntersectionObserver((entries) => {
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       visible = entries.some((entry) => entry.isIntersecting);
-      if (visible && state.value === "idle") void loadWidget();
+      if (visible && state.value === "idle") {
+        void loadWidget();
+      }
     });
-    if (container.value) observer.observe(container.value);
+    if (container.value) {
+      observer.observe(container.value);
+    }
   });
 
   onBeforeUnmount(() => {

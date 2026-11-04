@@ -134,11 +134,14 @@ export async function createConfigurationStore(dataDir: string) {
           null,
         );
 
-        if (!bytesRead) break;
+        if (!bytesRead) {
+          break;
+        }
         totalBytes += bytesRead;
       }
-      if (totalBytes > maximumBytes)
+      if (totalBytes > maximumBytes) {
         throw new Error("Configuration exceeds the 16 KiB limit.");
+      }
       return new TextDecoder("utf-8", { fatal: true }).decode(
         buffer.subarray(0, totalBytes),
       );
@@ -210,8 +213,9 @@ export async function createConfigurationStore(dataDir: string) {
         } catch {
           throw new ConfigurationUnavailableError();
         }
-        if (revisionOf(source) !== update.revision)
+        if (revisionOf(source) !== update.revision) {
           throw new ConfigurationConflictError();
+        }
 
         // Modify the YAML document so existing comments survive. Reuse tab nodes
         // by ID so their comments follow them when tabs are renamed/reordered.
@@ -227,15 +231,20 @@ export async function createConfigurationStore(dataDir: string) {
 
             if (isMap(existing)) {
               existing.set("name", tab.name);
-              if (tab.layout !== undefined)
+              if (tab.layout !== undefined) {
                 existing.set("layout", document.createNode(tab.layout));
-              else existing.delete("layout");
+              } else {
+                existing.delete("layout");
+              }
               tabs.items[index] = existing;
             }
           }
-          if (oldTabs.commentBefore !== undefined)
+          if (oldTabs.commentBefore !== undefined) {
             tabs.commentBefore = oldTabs.commentBefore;
-          if (oldTabs.comment !== undefined) tabs.comment = oldTabs.comment;
+          }
+          if (oldTabs.comment !== undefined) {
+            tabs.comment = oldTabs.comment;
+          }
         }
         document.set("version", 2);
         document.set("title", update.configuration.title);
@@ -255,8 +264,9 @@ export async function createConfigurationStore(dataDir: string) {
             await temporary.close();
           }
           // Catch manual edits made while preparing the replacement.
-          if (revisionOf(await readSource()) !== update.revision)
+          if (revisionOf(await readSource()) !== update.revision) {
             throw new ConfigurationConflictError();
+          }
           await rename(temporaryPath, filePath);
           lastValid = result;
 
@@ -274,8 +284,9 @@ export async function createConfigurationStore(dataDir: string) {
               error instanceof Error &&
               "code" in error &&
               error.code === "ENOENT"
-            ))
+            )) {
               throw error;
+            }
           });
         }
       });

@@ -14,8 +14,9 @@ export function widgetFixturesPlugin(): Plugin {
           if (
             !name ||
             !["fast", "slow", "failure", "offscreen", "inactive"].includes(name)
-          )
+          ) {
             return next();
+          }
           response.setHeader("content-type", "application/json");
           response.setHeader("cache-control", "no-store");
           if (request.method !== "GET") {

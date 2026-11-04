@@ -262,8 +262,9 @@ describe("Revision-safe configuration writes", () => {
     });
 
     vi.mocked(open).mockImplementation(async (path, flags, mode) => {
-      if (String(path).endsWith(".tmp"))
+      if (String(path).endsWith(".tmp")) {
         await writeFile(filePath, externalSource);
+      }
       return original.open(path, flags, mode);
     });
     try {

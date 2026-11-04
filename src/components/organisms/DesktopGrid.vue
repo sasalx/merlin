@@ -18,7 +18,9 @@ let grid: GridStack | undefined;
 let synchronizingLayout = false;
 
 function publishGridLayout(): void {
-  if (!grid || !props.editable || synchronizingLayout) return;
+  if (!grid || !props.editable || synchronizingLayout) {
+    return;
+  }
 
   const layout = grid.engine.nodes.map((node) => ({
     id: node.id ?? "",
@@ -32,7 +34,9 @@ function publishGridLayout(): void {
 }
 
 onMounted(() => {
-  if (!container.value) return;
+  if (!container.value) {
+    return;
+  }
   grid =
     GridStack.init(
       {
@@ -64,15 +68,18 @@ watch(
 watch(
   () => props.layout,
   (layout) => {
-    if (!grid || hasMatchingGridLayout(grid.engine.nodes, layout)) return;
+    if (!grid || hasMatchingGridLayout(grid.engine.nodes, layout)) {
+      return;
+    }
     synchronizingLayout = true;
     grid.batchUpdate();
     try {
       const itemIds = new Set(layout.map((item) => item.id));
 
       for (const node of [...grid.engine.nodes]) {
-        if (!itemIds.has(node.id ?? "") && node.el)
+        if (!itemIds.has(node.id ?? "") && node.el) {
           grid.removeWidget(node.el, false, false);
+        }
       }
 
       const registeredElements = new Set(
@@ -82,7 +89,9 @@ watch(
       for (const element of container.value?.querySelectorAll<HTMLElement>(
         ":scope > .grid-stack-item:not(.grid-stack-placeholder)",
       ) ?? []) {
-        if (!registeredElements.has(element)) grid.makeWidget(element);
+        if (!registeredElements.has(element)) {
+          grid.makeWidget(element);
+        }
       }
       grid.load(
         layout.map((item) => ({ ...item })),

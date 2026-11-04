@@ -9,7 +9,9 @@ export async function loadFixtureData(
     redirect: "error",
   });
 
-  if (!response.ok) throw new Error("Fixture request failed.");
+  if (!response.ok) {
+    throw new Error("Fixture request failed.");
+  }
 
   const payload: unknown = await response.json();
 

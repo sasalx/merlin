@@ -21,8 +21,9 @@ export async function loadStaticAssets(
     contentType: string,
     immutable = false,
   ): Promise<void> {
-    if (!(await lstat(file)).isFile())
+    if (!(await lstat(file)).isFile()) {
       throw new Error(`Static entry must be a regular file: ${route}`);
+    }
     assets.set(route, {
       body: await readFile(file),
       contentType,
@@ -36,7 +37,9 @@ export async function loadStaticAssets(
 
   const index = assets.get("/");
 
-  if (index) assets.set("/index.html", index);
+  if (index) {
+    assets.set("/index.html", index);
+  }
 
   await add("/favicon.svg", join(clientDir, "favicon.svg"), "image/svg+xml");
   await add(
@@ -47,12 +50,14 @@ export async function loadStaticAssets(
 
   const assetDir = join(clientDir, "assets");
 
-  if (!(await lstat(assetDir)).isDirectory())
+  if (!(await lstat(assetDir)).isDirectory()) {
     throw new Error("Built assets must be a regular directory.");
+  }
 
   for (const entry of await readdir(assetDir, { withFileTypes: true })) {
-    if (!entry.isFile() || !/^[\w-]+-[\w-]{8,}\.(js|css)$/.test(entry.name))
+    if (!entry.isFile() || !/^[\w-]+-[\w-]{8,}\.(js|css)$/.test(entry.name)) {
       continue;
+    }
     await add(
       `/assets/${entry.name}`,
       join(assetDir, entry.name),

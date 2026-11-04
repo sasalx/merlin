@@ -118,7 +118,9 @@ export async function createApp(config: ServerConfig) {
         asset = assets.get("/");
       }
     }
-    if (!asset) return reply.code(404).send({ error: "Not found." });
+    if (!asset) {
+      return reply.code(404).send({ error: "Not found." });
+    }
     return reply
       .type(asset.contentType)
       .header("cache-control", asset.cacheControl)

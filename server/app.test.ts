@@ -62,7 +62,9 @@ describe("Production HTTP boundary", () => {
 
   afterAll(async () => {
     await app?.close();
-    if (directory) await rm(directory, { recursive: true, force: true });
+    if (directory) {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   it("returns bounded, non-cacheable health without internal paths", async () => {

@@ -58,6 +58,7 @@ export default defineConfig(
   prettier,
   {
     rules: {
+      curly: ["error", "all"],
       "padding-line-between-statements": [
         "error",
         { blankLine: "always", prev: ["const", "let", "var"], next: "*" },

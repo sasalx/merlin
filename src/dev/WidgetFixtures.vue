@@ -112,7 +112,9 @@ function updateFixtureLayout(updated: GridLayout): void {
   for (const position of updated) {
     const fixture = fixtures.value.find((item) => item.id === position.id);
 
-    if (fixture) Object.assign(fixture, position);
+    if (fixture) {
+      Object.assign(fixture, position);
+    }
   }
 }
 </script>

@@ -64,8 +64,9 @@ export function useConfiguration() {
         event.ctrlKey ||
         event.shiftKey ||
         event.altKey)
-    )
+    ) {
       return;
+    }
     event.preventDefault();
     activeTabId.value = tabId;
     if (!editing.value && window.location.pathname !== getTabPath(tabId)) {
@@ -78,9 +79,13 @@ export function useConfiguration() {
   }
 
   function handleHistoryNavigation(): void {
-    if (!saved.value) return;
+    if (!saved.value) {
+      return;
+    }
     selectTabFromLocation(saved.value.configuration);
-    if (editing.value) activeBeforeEdit = activeTabId.value;
+    if (editing.value) {
+      activeBeforeEdit = activeTabId.value;
+    }
   }
 
   watch(
@@ -98,7 +103,9 @@ export function useConfiguration() {
   );
 
   async function requestConfiguration(shouldSave: boolean): Promise<void> {
-    if (busy.value) return;
+    if (busy.value) {
+      return;
+    }
 
     const request = new AbortController();
 
@@ -117,7 +124,9 @@ export function useConfiguration() {
             )
           : await loadConfiguration(request.signal);
 
-      if (activeRequest !== request) return;
+      if (activeRequest !== request) {
+        return;
+      }
       saved.value = result;
       warning.value = result.warning;
       if (shouldSave) {
@@ -147,12 +156,16 @@ export function useConfiguration() {
       }
     } finally {
       clearTimeout(timeout);
-      if (activeRequest === request) busy.value = false;
+      if (activeRequest === request) {
+        busy.value = false;
+      }
     }
   }
 
   function startEditingConfiguration(): void {
-    if (!saved.value || busy.value || warning.value) return;
+    if (!saved.value || busy.value || warning.value) {
+      return;
+    }
     activeBeforeEdit = activeTabId.value;
     // JSON data only; cloning a Vue proxy with structuredClone would fail.
     draft.value = JSON.parse(
@@ -162,14 +175,18 @@ export function useConfiguration() {
   }
 
   function cancelConfigurationChanges(): void {
-    if (busy.value) return;
+    if (busy.value) {
+      return;
+    }
     draft.value = undefined;
     activeTabId.value = activeBeforeEdit;
     message.value = null;
   }
 
   function addTab(): void {
-    if (!draft.value || draft.value.tabs.length >= 32) return;
+    if (!draft.value || draft.value.tabs.length >= 32) {
+      return;
+    }
 
     // getRandomValues also works on LAN HTTP origins; randomUUID requires HTTPS.
     const identifier = Array.from(
@@ -194,11 +211,15 @@ export function useConfiguration() {
   }
 
   function removeTab(tabId: string): void {
-    if (!draft.value || draft.value.tabs.length <= 1) return;
+    if (!draft.value || draft.value.tabs.length <= 1) {
+      return;
+    }
 
     const index = draft.value.tabs.findIndex((tab) => tab.id === tabId);
 
-    if (index === -1) return;
+    if (index === -1) {
+      return;
+    }
     draft.value.tabs.splice(index, 1);
     if (activeTabId.value === tabId) {
       activeTabId.value =
@@ -208,35 +229,52 @@ export function useConfiguration() {
   }
 
   function moveTab(tabId: string, direction: -1 | 1): void {
-    if (!draft.value) return;
+    if (!draft.value) {
+      return;
+    }
 
     const index = draft.value.tabs.findIndex((tab) => tab.id === tabId);
     const destination = index + direction;
 
-    if (index < 0 || destination < 0 || destination >= draft.value.tabs.length)
+    if (
+      index < 0 ||
+      destination < 0 ||
+      destination >= draft.value.tabs.length
+    ) {
       return;
+    }
 
     const [tab] = draft.value.tabs.splice(index, 1);
 
-    if (tab) draft.value.tabs.splice(destination, 0, tab);
+    if (tab) {
+      draft.value.tabs.splice(destination, 0, tab);
+    }
   }
 
   async function reloadConfiguration(): Promise<void> {
-    if (!editing.value) await requestConfiguration(false);
+    if (!editing.value) {
+      await requestConfiguration(false);
+    }
   }
 
   function updateTabLayout(layout: GridLayout): void {
-    if (!draft.value || busy.value || !isValidGridLayout(layout)) return;
+    if (!draft.value || busy.value || !isValidGridLayout(layout)) {
+      return;
+    }
 
     const tab = draft.value.tabs.find(
       (candidate) => candidate.id === activeTabId.value,
     );
 
-    if (tab) tab.layout = layout.map((item) => ({ ...item }));
+    if (tab) {
+      tab.layout = layout.map((item) => ({ ...item }));
+    }
   }
 
   async function saveConfigurationChanges(): Promise<void> {
-    if (canSave.value) await requestConfiguration(true);
+    if (canSave.value) {
+      await requestConfiguration(true);
+    }
   }
 
   onMounted(() => {

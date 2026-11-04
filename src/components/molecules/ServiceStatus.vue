@@ -19,9 +19,13 @@ async function refresh(): Promise<void> {
 
   try {
     await checkHealth(request.signal);
-    if (activeRequest === request) state.value = "ready";
+    if (activeRequest === request) {
+      state.value = "ready";
+    }
   } catch {
-    if (activeRequest === request) state.value = "unavailable";
+    if (activeRequest === request) {
+      state.value = "unavailable";
+    }
   } finally {
     clearTimeout(timeout);
   }

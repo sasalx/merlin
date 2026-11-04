@@ -44,12 +44,15 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     throw new Error("PORT must be an integer from 1 to 65535.");
   }
 
-  if (env.DATA_DIR !== undefined && !env.DATA_DIR.trim())
+  if (env.DATA_DIR !== undefined && !env.DATA_DIR.trim()) {
     throw new Error("DATA_DIR must not be empty.");
+  }
 
   const host = env.HOST ?? "127.0.0.1";
 
-  if (!host.trim()) throw new Error("HOST must not be empty.");
+  if (!host.trim()) {
+    throw new Error("HOST must not be empty.");
+  }
   return {
     host,
     port,

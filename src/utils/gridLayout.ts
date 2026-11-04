@@ -8,7 +8,9 @@ export function hasMatchingGridLayout(
   nodes: readonly GridStackNode[],
   layout: GridLayout,
 ): boolean {
-  if (nodes.length !== layout.length) return false;
+  if (nodes.length !== layout.length) {
+    return false;
+  }
 
   const nodesById = new Map(nodes.map((node) => [node.id, node]));
 
