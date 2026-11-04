@@ -66,12 +66,30 @@ watch(
   (layout) => {
     if (!grid || hasMatchingGridLayout(grid.engine.nodes, layout)) return;
     synchronizingLayout = true;
+    grid.batchUpdate();
     try {
+      const itemIds = new Set(layout.map((item) => item.id));
+
+      for (const node of [...grid.engine.nodes]) {
+        if (!itemIds.has(node.id ?? "") && node.el)
+          grid.removeWidget(node.el, false, false);
+      }
+
+      const registeredElements = new Set(
+        grid.engine.nodes.map((node) => node.el),
+      );
+
+      for (const element of container.value?.querySelectorAll<HTMLElement>(
+        ":scope > .grid-stack-item:not(.grid-stack-placeholder)",
+      ) ?? []) {
+        if (!registeredElements.has(element)) grid.makeWidget(element);
+      }
       grid.load(
         layout.map((item) => ({ ...item })),
         false,
       );
     } finally {
+      grid.batchUpdate(false);
       synchronizingLayout = false;
     }
   },

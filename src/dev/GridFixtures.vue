@@ -24,7 +24,6 @@ function loadGridFixtures(): void {
     </BaseButton>
     <DashboardGrid
       v-if="layout.length"
-      :key="layout.map((item) => item.id).join(',')"
       :layout="layout"
       :editable="editable"
       @change="emit('change', $event)"

@@ -39,6 +39,13 @@ const GridFixtures = import.meta.env.DEV
 const showGridFixtures =
   import.meta.env.DEV &&
   new URLSearchParams(window.location.search).has("grid-fixtures");
+// TODO: Remove this development-only lifecycle scenario after real-widget verification.
+const WidgetFixtures = import.meta.env.DEV
+  ? defineAsyncComponent(() => import("~/dev/WidgetFixtures.vue"))
+  : undefined;
+const showWidgetFixtures =
+  import.meta.env.DEV &&
+  new URLSearchParams(window.location.search).has("widget-fixtures");
 </script>
 
 <template>
@@ -58,7 +65,12 @@ const showGridFixtures =
           v-for="tab in configuration.tabs"
           :key="tab.id"
           :href="
-            getTabPath(tab.id) + (showGridFixtures ? '?grid-fixtures=1' : '')
+            getTabPath(tab.id) +
+            (showGridFixtures
+              ? '?grid-fixtures=1'
+              : showWidgetFixtures
+                ? '?widget-fixtures=1'
+                : '')
           "
           :aria-current="activeTabId === tab.id ? 'page' : undefined"
           @click="navigateToTab($event, tab.id)"
@@ -97,8 +109,14 @@ const showGridFixtures =
       </div>
       <div class="workspace">
         <!-- TODO: Remove this dev-only branch when real widgets replace the fixture cards. -->
+        <WidgetFixtures
+          v-if="showWidgetFixtures && WidgetFixtures"
+          :key="activeTabId"
+          :primary-tab="activeTabId === configuration?.tabs[0]?.id"
+          :editable="editing && !busy"
+        />
         <GridFixtures
-          v-if="showGridFixtures && GridFixtures"
+          v-else-if="showGridFixtures && GridFixtures"
           :key="activeTabId"
           :layout="activeTab?.layout ?? []"
           :editable="editing && !busy"
@@ -106,7 +124,7 @@ const showGridFixtures =
         />
         <DashboardGrid
           v-else-if="activeTab?.layout?.length"
-          :key="`${activeTabId}:${activeTab.layout.map((item) => item.id).join(',')}`"
+          :key="activeTabId"
           :layout="activeTab.layout"
           :editable="editing && !busy"
           @change="updateTabLayout"
