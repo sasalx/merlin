@@ -26,8 +26,6 @@ let editor: ReturnType<typeof useConfiguration>;
 let unmount: () => void;
 
 beforeEach(async () => {
-  vi.stubGlobal("document", { title: "Merlin" });
-
   const location = { pathname: "/" };
   const historyEvents = new EventTarget();
 
@@ -78,21 +76,73 @@ afterEach(() => {
 });
 
 describe("Configuration editing", () => {
-  it("keeps layout previews per tab and Cancel discards them", () => {
+  it("adds and removes search cards in the active draft and Cancel discards them", async () => {
+    editor.addSearchWidget();
+    expect(editor.activeTab.value?.widgets).toBeUndefined();
     editor.startEditingConfiguration();
-    editor.updateTabLayout([{ id: "large", x: 0, y: 0, w: 2, h: 2 }]);
-    expect(editor.activeTab.value?.layout).toHaveLength(1);
+    editor.addSearchWidget();
+    editor.addSearchWidget();
+
+    const widgets = editor.activeTab.value!.widgets!;
+    const layout = editor.activeTabLayout.value;
+
+    expect(widgets).toHaveLength(2);
+    expect(widgets[0]?.id).not.toBe(widgets[1]?.id);
+    expect(layout.map((item) => item.y)).toEqual([0, 2]);
+    expect(editor.canSave.value).toBe(true);
+    widgets[0]!.engine = "bing";
     editor.activeTabId.value = "work";
-    expect(editor.activeTab.value?.layout).toBeUndefined();
-    editor.updateTabLayout([{ id: "small", x: 2, y: 1, w: 1, h: 1 }]);
-    expect(editor.activeTab.value?.layout?.[0]?.id).toBe("small");
+    expect(editor.activeTab.value?.widgets).toBeUndefined();
+    editor.addSearchWidget();
     editor.activeTabId.value = "home";
-    expect(editor.activeTab.value?.layout?.[0]?.id).toBe("large");
+    expect(editor.activeTab.value?.widgets?.[0]?.engine).toBe("bing");
+    editor.removeWidget(widgets[0]!.id);
+    expect(editor.activeTab.value?.widgets).toHaveLength(1);
+    expect(editor.activeTabLayout.value).toHaveLength(1);
     editor.cancelConfigurationChanges();
-    expect(editor.activeTab.value?.layout).toBeUndefined();
+    expect(editor.activeTab.value?.widgets).toBeUndefined();
     expect(saveConfiguration).not.toHaveBeenCalled();
-    editor.updateTabLayout([{ id: "not-editable", x: 0, y: 0, w: 1, h: 1 }]);
-    expect(editor.activeTab.value?.layout).toBeUndefined();
+  });
+
+  it("refuses to add cards beyond the grid boundary", () => {
+    editor.startEditingConfiguration();
+    editor.addSearchWidget();
+    editor.updateTabLayout([
+      { id: editor.activeTabLayout.value[0]!.id, x: 0, y: 0, w: 12, h: 64 },
+    ]);
+    editor.addSearchWidget();
+    expect(editor.activeTab.value?.widgets).toHaveLength(1);
+    expect(editor.message.value).toContain("No room");
+    expect(editor.canSave.value).toBe(true);
+  });
+
+  it("keeps widget geometry previews per tab and Cancel discards them", () => {
+    editor.startEditingConfiguration();
+    editor.addSearchWidget();
+
+    const homeId = editor.activeTabLayout.value[0]!.id;
+
+    editor.updateTabLayout([{ id: homeId, x: 1, y: 2, w: 2, h: 2 }]);
+    expect(editor.activeTab.value?.widgets?.[0]?.layout).toEqual({
+      x: 1,
+      y: 2,
+      w: 2,
+      h: 2,
+    });
+    editor.activeTabId.value = "work";
+    expect(editor.activeTabLayout.value).toEqual([]);
+    editor.addSearchWidget();
+
+    const workId = editor.activeTabLayout.value[0]!.id;
+
+    editor.updateTabLayout([{ id: workId, x: 2, y: 1, w: 1, h: 1 }]);
+    editor.activeTabId.value = "home";
+    expect(editor.activeTabLayout.value[0]?.y).toBe(2);
+    editor.cancelConfigurationChanges();
+    expect(editor.activeTabLayout.value).toEqual([]);
+    expect(saveConfiguration).not.toHaveBeenCalled();
+    editor.updateTabLayout([{ id: homeId, x: 0, y: 0, w: 1, h: 1 }]);
+    expect(editor.activeTabLayout.value).toEqual([]);
   });
 
   it("canonicalizes the homepage and selects a tab from its page URL", async () => {
@@ -165,11 +215,11 @@ describe("Configuration editing", () => {
     editor.draft.value!.title = "Preview";
     editor.removeTab("work");
     await nextTick();
-    expect(document.title).toBe("Preview");
+    expect(editor.configuration.value?.title).toBe("Preview");
     expect(editor.activeTabId.value).toBe("home");
     editor.cancelConfigurationChanges();
     await nextTick();
-    expect(document.title).toBe("Merlin");
+    expect(editor.configuration.value?.title).toBe("Merlin");
     expect(editor.activeTabId.value).toBe("work");
     expect(editor.configuration.value).toEqual(original.configuration);
     expect(saveConfiguration).not.toHaveBeenCalled();

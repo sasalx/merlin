@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowUp, Pencil, X } from "@lucide/vue";
+import { ArrowDown, ArrowUp, Pencil, Search, X } from "@lucide/vue";
 
 const icons = {
   edit: Pencil,
   arrowUp: ArrowUp,
   arrowDown: ArrowDown,
   close: X,
+  search: Search,
 } as const;
 
 withDefaults(

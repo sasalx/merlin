@@ -29,11 +29,46 @@ const GridLayoutSchema = Type.Array(
   { maxItems: 64 },
 );
 
+const WidgetLayoutSchema = Type.Object(
+  {
+    x: Type.Integer({ minimum: 0, maximum: gridColumns - 1 }),
+    y: Type.Integer({ minimum: 0, maximum: maximumGridRows - 1 }),
+    w: Type.Integer({ minimum: 1, maximum: gridColumns }),
+    h: Type.Integer({ minimum: 1, maximum: maximumGridRows }),
+  },
+  { additionalProperties: false },
+);
+
+export const SearchWidgetSchema = Type.Object(
+  {
+    id: Type.String({ pattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$" }),
+    type: Type.Literal("search"),
+    layout: WidgetLayoutSchema,
+    showTitle: Type.Optional(Type.Boolean()),
+    showButton: Type.Optional(Type.Boolean()),
+    autofocus: Type.Optional(Type.Boolean()),
+    focusShortcut: Type.Optional(Type.Boolean()),
+    title: titleSchema,
+    engine: Type.Union([
+      Type.Literal("duckduckgo"),
+      Type.Literal("google"),
+      Type.Literal("bing"),
+    ]),
+    placeholder: Type.String({
+      minLength: 1,
+      maxLength: 24,
+      pattern: "^[^\\x00-\\x1f\\x7f]+$",
+    }),
+  },
+  { additionalProperties: false },
+);
+export type SearchWidget = Static<typeof SearchWidgetSchema>;
+
 export const TabSchema = Type.Object(
   {
     id: Type.String({ pattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$" }),
     name: titleSchema,
-    layout: Type.Optional(GridLayoutSchema),
+    widgets: Type.Optional(Type.Array(SearchWidgetSchema, { maxItems: 64 })),
   },
   { additionalProperties: false },
 );
@@ -48,7 +83,7 @@ export const ConfigurationSchema = Type.Object(
 );
 
 export type Configuration = Static<typeof ConfigurationSchema>;
-export type GridLayout = NonNullable<Configuration["tabs"][number]["layout"]>;
+export type GridLayout = Static<typeof GridLayoutSchema>;
 
 export function isValidGridLayout(layout: unknown): layout is GridLayout {
   return (
@@ -91,7 +126,14 @@ export function isConfiguration(value: unknown): value is Configuration {
     value.tabs.every(
       (tab) => !["/", "/api", "/assets"].includes(tabPagePath(tab.name)),
     ) &&
-    value.tabs.every((tab) => isValidGridLayout(tab.layout ?? []))
+    value.tabs.every((tab) =>
+      isValidGridLayout(
+        (tab.widgets ?? []).map((widget) => ({
+          id: widget.id,
+          ...widget.layout,
+        })),
+      ),
+    )
   );
 }
 

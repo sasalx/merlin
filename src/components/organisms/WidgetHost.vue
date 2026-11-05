@@ -6,11 +6,13 @@ import BaseIcon from "~/components/atoms/BaseIcon.vue";
 
 import { useWidget } from "~/composables/useWidget";
 import { widgetRegistry } from "~/widgets/registry";
+import type { SearchWidget } from "~shared/configuration";
 
 const props = withDefaults(
   defineProps<{
     widgetType: string;
     title: string;
+    settings: SearchWidget;
     active?: boolean;
     editable?: boolean;
   }>(),
@@ -42,8 +44,12 @@ onErrorCaptured(() => {
     :aria-label="title"
     :aria-busy="state === 'loading'"
   >
-    <header class="widget-host__header">
-      <h2 class="grid-item-handle">{{ title }}</h2>
+    <header
+      v-show="editable || settings.showTitle !== false"
+      class="widget-host__header grid-item-handle"
+      :class="{ 'widget-host__header--overlay': settings.showTitle === false }"
+    >
+      <h2 v-show="settings.showTitle !== false">{{ title }}</h2>
       <div v-if="editable" class="widget-host__actions">
         <BaseButton
           variant="quiet"
@@ -71,6 +77,8 @@ onErrorCaptured(() => {
         :is="component"
         v-else-if="state === 'ready' && component"
         :data="data"
+        :settings="settings"
+        :editable="editable"
       />
     </div>
   </section>
@@ -78,6 +86,7 @@ onErrorCaptured(() => {
 
 <style scoped lang="scss">
 .widget-host {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -92,6 +101,11 @@ onErrorCaptured(() => {
     min-height: 44px;
     padding-inline: var(--spacing-sp3);
   }
+  &__header--overlay {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 1;
+  }
   h2 {
     min-width: 0;
     overflow-wrap: anywhere;
@@ -100,6 +114,7 @@ onErrorCaptured(() => {
     color: var(--color-text-muted);
   }
   &__actions {
+    margin-left: auto;
     display: flex;
     flex-shrink: 0;
   }

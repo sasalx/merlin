@@ -41,7 +41,7 @@ function readDocument(source: string) {
     throw new Error("Configuration exceeds the 16 KiB limit.");
   }
 
-  const document = parseDocument(source, {
+  const yamlDocument = parseDocument(source, {
     version: "1.2",
     schema: "core",
     uniqueKeys: true,
@@ -50,15 +50,15 @@ function readDocument(source: string) {
   });
 
   if (
-    document.errors.length ||
-    document.warnings.length ||
-    document.directives.yaml.version !== "1.2"
+    yamlDocument.errors.length ||
+    yamlDocument.warnings.length ||
+    yamlDocument.directives.yaml.version !== "1.2"
   ) {
     throw new Error(
       "Configuration must be a single valid YAML 1.2 document without custom tags.",
     );
   }
-  return document;
+  return yamlDocument;
 }
 
 export function parseConfiguration(source: string): Configuration {
@@ -219,9 +219,11 @@ export async function createConfigurationStore(dataDir: string) {
 
         // Modify the YAML document so existing comments survive. Reuse tab nodes
         // by ID so their comments follow them when tabs are renamed/reordered.
-        const document = readDocument(source);
-        const oldTabs = document.get("tabs", true);
-        const tabs: YAMLSeq = document.createNode(update.configuration.tabs);
+        const yamlDocument = readDocument(source);
+        const oldTabs = yamlDocument.get("tabs", true);
+        const tabs: YAMLSeq = yamlDocument.createNode(
+          update.configuration.tabs,
+        );
 
         if (isSeq(oldTabs)) {
           for (const [index, tab] of update.configuration.tabs.entries()) {
@@ -231,10 +233,11 @@ export async function createConfigurationStore(dataDir: string) {
 
             if (isMap(existing)) {
               existing.set("name", tab.name);
-              if (tab.layout !== undefined) {
-                existing.set("layout", document.createNode(tab.layout));
+              existing.delete("layout");
+              if (tab.widgets !== undefined) {
+                existing.set("widgets", yamlDocument.createNode(tab.widgets));
               } else {
-                existing.delete("layout");
+                existing.delete("widgets");
               }
               tabs.items[index] = existing;
             }
@@ -246,11 +249,11 @@ export async function createConfigurationStore(dataDir: string) {
             tabs.comment = oldTabs.comment;
           }
         }
-        document.set("version", 2);
-        document.set("title", update.configuration.title);
-        document.set("tabs", tabs);
+        yamlDocument.set("version", 2);
+        yamlDocument.set("title", update.configuration.title);
+        yamlDocument.set("tabs", tabs);
 
-        const nextSource = document.toString();
+        const nextSource = yamlDocument.toString();
         const result = snapshot(nextSource);
         const temporaryPath = join(dataDir, `.config-${randomUUID()}.tmp`);
 

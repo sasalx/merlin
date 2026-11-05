@@ -18,7 +18,10 @@ import {
   isValidGridLayout,
   tabPagePath,
 } from "../shared/configuration.ts";
-import { createConfigurationStore } from "./configuration.ts";
+import {
+  createConfigurationStore,
+  parseConfiguration,
+} from "./configuration.ts";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const original = await importOriginal<typeof import("node:fs/promises")>();
@@ -48,6 +51,64 @@ afterEach(async () => {
 });
 
 describe("Tab configuration", () => {
+  it("rejects the removed split widget format", () => {
+    const source =
+      "# Keep this comment\nversion: 2\ntitle: Merlin\ntabs:\n  - id: home\n    name: Home\n    layout:\n      - id: search-old\n        x: 2\n        y: 1\n        w: 6\n        h: 2\n    widgets:\n      - id: search-old\n        type: search\n        title: Search\n        engine: bing\n        placeholder: Find\n        showTitle: false\n";
+
+    expect(() => parseConfiguration(source)).toThrow();
+  });
+
+  it("validates and persists search settings and geometry together", async () => {
+    const store = await createConfigurationStore(directory);
+    const loaded = await store.load();
+    const widget = {
+      id: "search-main",
+      type: "search" as const,
+      title: "Search",
+      engine: "duckduckgo" as const,
+      placeholder: "Find something",
+      layout: { x: 0, y: 0, w: 6, h: 2 },
+    };
+    const updated: Configuration = {
+      ...configuration,
+      tabs: [
+        {
+          id: "home",
+          name: "Home",
+          widgets: [widget],
+        },
+      ],
+    };
+
+    expect(isConfiguration(updated)).toBe(true);
+    await store.save({ configuration: updated, revision: loaded.revision });
+
+    const restarted = await createConfigurationStore(directory);
+
+    expect((await restarted.load()).configuration).toEqual(updated);
+    for (const invalidWidgets of [
+      [{ ...widget, engine: "javascript:alert(1)" }],
+      [{ ...widget, placeholder: "" }],
+      [{ ...widget, title: "a".repeat(17) }],
+      [widget, widget],
+      [{ ...widget, layout: { x: 11, y: 0, w: 6, h: 2 } }],
+      [{ ...widget, query: "private" }],
+    ]) {
+      expect(
+        isConfiguration({
+          ...updated,
+          tabs: [{ ...updated.tabs[0], widgets: invalidWidgets }],
+        }),
+      ).toBe(false);
+    }
+    await restarted.save({
+      configuration,
+      revision: (await restarted.load()).revision,
+    });
+    expect((await restarted.load()).configuration).toEqual(configuration);
+    expect(await readFile(filePath, "utf8")).not.toContain("widgets:");
+  });
+
   it("accepts the required grid gap and rejects overlaps, invalid bounds and identifiers", () => {
     const layout = [
       { id: "large", x: 0, y: 0, w: 2, h: 2 },
@@ -69,7 +130,24 @@ describe("Tab configuration", () => {
       expect(
         isConfiguration({
           ...configuration,
-          tabs: [{ id: "home", name: "Home", layout: invalid }],
+          tabs: [
+            {
+              id: "home",
+              name: "Home",
+              widgets: invalid.map((item) => {
+                const { id, ...geometry } = item!;
+
+                return {
+                  id,
+                  type: "search",
+                  title: "Search",
+                  engine: "bing",
+                  placeholder: "Find",
+                  layout: geometry,
+                };
+              }),
+            },
+          ],
         }),
       ).toBe(false);
     }
@@ -139,15 +217,28 @@ describe("Revision-safe configuration writes", () => {
     ];
     const updated = {
       ...loaded.configuration,
-      tabs: [{ id: "home", name: "Home", layout }],
+      tabs: [
+        {
+          id: "home",
+          name: "Home",
+          widgets: layout.map((item) => ({
+            id: item.id,
+            type: "search" as const,
+            title: "Search",
+            engine: "duckduckgo" as const,
+            placeholder: "Find",
+            layout: { x: item.x, y: item.y, w: item.w, h: item.h },
+          })),
+        },
+      ],
     };
 
     await store.save({ configuration: updated, revision: loaded.revision });
 
     const restarted = await createConfigurationStore(directory);
 
-    expect((await restarted.load()).configuration.tabs[0]?.layout).toEqual(
-      layout,
+    expect((await restarted.load()).configuration.tabs[0]?.widgets).toEqual(
+      updated.tabs[0]?.widgets,
     );
     expect(await readFile(filePath, "utf8")).toContain("# Keep tab");
     expect(await readFile(filePath, "utf8")).toContain("# Keep settings");
@@ -162,7 +253,7 @@ describe("Revision-safe configuration writes", () => {
       revision: current.revision,
     });
     expect(
-      (await restarted.load()).configuration.tabs[0]?.layout,
+      (await restarted.load()).configuration.tabs[0]?.widgets,
     ).toBeUndefined();
   });
 

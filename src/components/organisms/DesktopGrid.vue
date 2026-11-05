@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { GridStack } from "gridstack";
-import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 
 import { gridCellHeight, hasMatchingGridLayout } from "~/utils/gridLayout";
 
@@ -14,6 +14,7 @@ import {
 const props = defineProps<{ layout: GridLayout; editable: boolean }>();
 const emit = defineEmits<{ change: [layout: GridLayout] }>();
 const container = ref<HTMLElement>();
+const gridItems = useTemplateRef<HTMLElement[]>("gridItems");
 let grid: GridStack | undefined;
 let synchronizingLayout = false;
 
@@ -62,7 +63,13 @@ watch(
   () => props.editable,
   (editable) => {
     grid?.setStatic(!editable);
+    if (editable) {
+      for (const element of gridItems.value ?? []) {
+        grid?.refreshDragHandles(element);
+      }
+    }
   },
+  { flush: "post" },
 );
 
 watch(
@@ -86,9 +93,7 @@ watch(
         grid.engine.nodes.map((node) => node.el),
       );
 
-      for (const element of container.value?.querySelectorAll<HTMLElement>(
-        ":scope > .grid-stack-item:not(.grid-stack-placeholder)",
-      ) ?? []) {
+      for (const element of gridItems.value ?? []) {
         if (!registeredElements.has(element)) {
           grid.makeWidget(element);
         }
@@ -121,6 +126,7 @@ onBeforeUnmount(() => {
   >
     <div
       v-for="item in layout"
+      ref="gridItems"
       :key="item.id"
       class="grid-stack-item"
       :gs-id="item.id"

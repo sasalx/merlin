@@ -2,8 +2,6 @@ import { fileURLToPath } from "node:url";
 import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vite";
 
-import { widgetFixturesPlugin } from "./src/dev/widgetFixturesPlugin.ts";
-
 export default defineConfig({
   resolve: {
     alias: {
@@ -11,7 +9,7 @@ export default defineConfig({
       "~shared": fileURLToPath(new URL("./shared", import.meta.url)),
     },
   },
-  plugins: [vue(), widgetFixturesPlugin()],
+  plugins: [vue()],
   build: { outDir: "dist/client", target: "es2022" },
   server: {
     port: 5173,

@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { defineAsyncComponent } from "vue";
+import { defineAsyncComponent, ref, watch } from "vue";
 
 import BaseButton from "~/components/atoms/BaseButton.vue";
 import BaseIcon from "~/components/atoms/BaseIcon.vue";
 import ConfigurationEditor from "~/components/molecules/ConfigurationEditor.vue";
+import SearchWidgetSettings from "~/components/molecules/SearchWidgetSettings.vue";
+import WidgetHost from "~/components/organisms/WidgetHost.vue";
 
 import { useConfiguration } from "~/composables/useConfiguration";
+import { provideSearchFocusScope } from "~/composables/useSearchFocus";
 
 const {
   configuration,
@@ -13,6 +16,7 @@ const {
   editing,
   activeTabId,
   activeTab,
+  activeTabLayout,
   busy,
   message,
   warning,
@@ -27,30 +31,27 @@ const {
   getTabPath,
   navigateToTab,
   updateTabLayout,
+  addSearchWidget,
+  removeWidget,
 } = useConfiguration();
 
 const DashboardGrid = defineAsyncComponent(
   () => import("~/components/organisms/DashboardGrid.vue"),
 );
-// TODO: Remove this dev-only loader and query flag once real widgets cover grid testing.
-const GridFixtures = import.meta.env.DEV
-  ? defineAsyncComponent(() => import("~/dev/GridFixtures.vue"))
-  : undefined;
-const showGridFixtures =
-  import.meta.env.DEV &&
-  new URLSearchParams(window.location.search).has("grid-fixtures");
-// TODO: Remove this development-only lifecycle scenario after real-widget verification.
-const WidgetFixtures = import.meta.env.DEV
-  ? defineAsyncComponent(() => import("~/dev/WidgetFixtures.vue"))
-  : undefined;
-const showWidgetFixtures =
-  import.meta.env.DEV &&
-  new URLSearchParams(window.location.search).has("widget-fixtures");
+const editingWidgetId = ref<string>();
+const { handleSearchShortcut } = provideSearchFocusScope();
+
+watch([editing, activeTabId], () => {
+  editingWidgetId.value = undefined;
+});
 </script>
 
 <template>
+  <Teleport to="head">
+    <title>{{ configuration?.title || "Merlin" }}</title>
+  </Teleport>
   <a class="skip-link" href="#main">Skip to content</a>
-  <div class="shell">
+  <div class="shell" @keydown="handleSearchShortcut">
     <header class="shell__header">
       <a
         class="shell__home"
@@ -60,18 +61,10 @@ const showWidgetFixtures =
         <img src="/merlin-logo.svg" width="28" height="28" alt="" />
       </a>
       <nav v-if="configuration" class="tab-navigation" aria-label="Tabs">
-        <!-- TODO: Remove fixture query propagation when GridFixtures is retired. -->
         <a
           v-for="tab in configuration.tabs"
           :key="tab.id"
-          :href="
-            getTabPath(tab.id) +
-            (showGridFixtures
-              ? '?grid-fixtures=1'
-              : showWidgetFixtures
-                ? '?widget-fixtures=1'
-                : '')
-          "
+          :href="getTabPath(tab.id)"
           :aria-current="activeTabId === tab.id ? 'page' : undefined"
           @click="navigateToTab($event, tab.id)"
         >
@@ -108,27 +101,34 @@ const showWidgetFixtures =
         </BaseButton>
       </div>
       <div class="workspace">
-        <!-- TODO: Remove this dev-only branch when real widgets replace the fixture cards. -->
-        <WidgetFixtures
-          v-if="showWidgetFixtures && WidgetFixtures"
-          :key="activeTabId"
-          :primary-tab="activeTabId === configuration?.tabs[0]?.id"
-          :editable="editing && !busy"
-        />
-        <GridFixtures
-          v-else-if="showGridFixtures && GridFixtures"
-          :key="activeTabId"
-          :layout="activeTab?.layout ?? []"
-          :editable="editing && !busy"
-          @change="updateTabLayout"
-        />
         <DashboardGrid
-          v-else-if="activeTab?.layout?.length"
+          v-if="activeTabLayout.length"
           :key="activeTabId"
-          :layout="activeTab.layout"
+          :layout="activeTabLayout"
           :editable="editing && !busy"
           @change="updateTabLayout"
-        />
+        >
+          <template #default="{ item }">
+            <template
+              v-for="widget in activeTab?.widgets?.filter(
+                (candidate) => candidate.id === item.id,
+              ) ?? []"
+              :key="widget.id"
+            >
+              <WidgetHost
+                :widget-type="widget.type"
+                :title="widget.title"
+                :settings="widget"
+                :editable="editing && !busy"
+                @edit="
+                  editingWidgetId =
+                    editingWidgetId === widget.id ? undefined : widget.id
+                "
+                @remove="removeWidget(widget.id)"
+              />
+            </template>
+          </template>
+        </DashboardGrid>
         <div v-else class="empty-page" />
         <ConfigurationEditor
           v-if="draft"
@@ -140,7 +140,16 @@ const showWidgetFixtures =
           @add="addTab"
           @remove="removeTab"
           @move="moveTab"
-        />
+          @add-widget="addSearchWidget"
+        >
+          <SearchWidgetSettings
+            v-for="widget in activeTab?.widgets?.filter(
+              (candidate) => candidate.id === editingWidgetId,
+            ) ?? []"
+            :key="widget.id"
+            :settings="widget"
+          />
+        </ConfigurationEditor>
       </div>
     </main>
   </div>

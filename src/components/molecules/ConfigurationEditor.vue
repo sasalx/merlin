@@ -11,6 +11,7 @@ defineEmits<{
   save: [];
   cancel: [];
   add: [];
+  addWidget: [];
   remove: [tabId: string];
   move: [tabId: string, direction: -1 | 1];
 }>();
@@ -80,10 +81,14 @@ defineEmits<{
         </li>
       </ol>
       <p v-if="configuration.tabs.length === 1">Keep at least one tab.</p>
+      <BaseButton variant="quiet" @click="$emit('addWidget')">
+        + Add search widget
+      </BaseButton>
+      <slot />
       <p v-if="!canSave" role="status">
         Use a page title and distinct tab names of 1–16 characters with letters
         or numbers. Names must produce different URLs; “api” and “assets” are
-        reserved.
+        reserved. Check widget settings and available grid space too.
       </p>
       <div class="configuration-editor__actions">
         <BaseButton type="submit" :busy="busy" :disabled="!canSave">

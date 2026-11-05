@@ -7,6 +7,7 @@ import {
   type GridLayout,
   isConfiguration,
   isValidGridLayout,
+  type SearchWidget,
   tabPagePath,
 } from "~shared/configuration";
 
@@ -20,6 +21,12 @@ export function useConfiguration() {
   const activeTabId = ref("home");
   const activeTab = computed(() =>
     configuration.value?.tabs.find((tab) => tab.id === activeTabId.value),
+  );
+  const activeTabLayout = computed(() =>
+    (activeTab.value?.widgets ?? []).map((widget) => ({
+      id: widget.id,
+      ...widget.layout,
+    })),
   );
   const busy = ref(false);
   const message = ref<string | null>(null);
@@ -91,7 +98,6 @@ export function useConfiguration() {
   watch(
     configuration,
     (current) => {
-      document.title = current?.title || "Merlin";
       if (
         current &&
         !current.tabs.some((tab) => tab.id === activeTabId.value)
@@ -267,8 +273,72 @@ export function useConfiguration() {
     );
 
     if (tab) {
-      tab.layout = layout.map((item) => ({ ...item }));
+      for (const widget of tab.widgets ?? []) {
+        const position = layout.find((item) => item.id === widget.id);
+
+        if (position) {
+          widget.layout = {
+            x: position.x,
+            y: position.y,
+            w: position.w,
+            h: position.h,
+          };
+        }
+      }
     }
+  }
+
+  function addSearchWidget(): void {
+    const tab = activeTab.value;
+
+    if (
+      !draft.value ||
+      busy.value ||
+      !tab ||
+      (tab.widgets?.length ?? 0) >= 64
+    ) {
+      return;
+    }
+
+    const layout = activeTabLayout.value;
+    const bottom = layout.reduce(
+      (maximum, item) => Math.max(maximum, item.y + item.h),
+      0,
+    );
+
+    if (bottom + 2 > 64) {
+      message.value =
+        "No room below the current cards. Move or remove a card first.";
+      return;
+    }
+
+    const identifier = Array.from(
+      crypto.getRandomValues(new Uint8Array(16)),
+      (byte) => byte.toString(16).padStart(2, "0"),
+    ).join("");
+    const widget: SearchWidget = {
+      id: `search-${identifier}`,
+      type: "search",
+      layout: { x: 0, y: bottom, w: 6, h: 2 },
+      showTitle: true,
+      showButton: true,
+      title: "Search",
+      engine: "duckduckgo",
+      placeholder: "Search the web",
+    };
+
+    tab.widgets = [...(tab.widgets ?? []), widget];
+  }
+
+  function removeWidget(widgetId: string): void {
+    const tab = activeTab.value;
+
+    if (!draft.value || busy.value || !tab) {
+      return;
+    }
+    tab.widgets = (tab.widgets ?? []).filter(
+      (widget) => widget.id !== widgetId,
+    );
   }
 
   async function saveConfigurationChanges(): Promise<void> {
@@ -293,6 +363,7 @@ export function useConfiguration() {
     editing,
     activeTabId,
     activeTab,
+    activeTabLayout,
     busy,
     message,
     warning,
@@ -307,5 +378,7 @@ export function useConfiguration() {
     getTabPath,
     navigateToTab,
     updateTabLayout,
+    addSearchWidget,
+    removeWidget,
   };
 }
