@@ -29,6 +29,7 @@ describe("Search navigation", () => {
         buildSearchUrl("javascript:alert(1)", "google")!,
       ).searchParams.get("q"),
     ).toBe("javascript:alert(1)");
+
     expect(
       new URL(
         buildSearchUrl("!! personal query", "duckduckgo")!,

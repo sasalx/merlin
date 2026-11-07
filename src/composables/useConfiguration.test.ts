@@ -3,7 +3,10 @@ import { createRenderer, nextTick } from "vue";
 
 import { loadConfiguration, saveConfiguration } from "~/api/configuration";
 import { useConfiguration } from "~/composables/useConfiguration";
-import type { ConfigurationResponse } from "~shared/configuration";
+import type {
+  ConfigurationResponse,
+  SearchWidget,
+} from "~shared/configuration";
 
 vi.mock("~/api/configuration", () => ({
   loadConfiguration: vi.fn(),
@@ -69,6 +72,7 @@ beforeEach(async () => {
   unmount = () => app.unmount();
   await vi.waitFor(() => expect(editor.busy.value).toBe(false));
 });
+
 afterEach(() => {
   unmount();
   vi.resetAllMocks();
@@ -102,6 +106,57 @@ describe("Configuration editing", () => {
     editor.cancelConfigurationChanges();
     expect(editor.activeTab.value?.widgets).toBeUndefined();
     expect(saveConfiguration).not.toHaveBeenCalled();
+  });
+
+  it("applies modal settings only on confirmation and main Cancel restores the saved state", () => {
+    editor.startEditingConfiguration();
+    editor.addSearchWidget();
+
+    const widget = editor.activeTab.value!.widgets![0]!;
+    const dialogSettings = JSON.parse(JSON.stringify(widget)) as typeof widget;
+
+    dialogSettings.title = "Changed";
+    dialogSettings.layout.x = 4;
+    expect(widget.title).toBe("Search");
+    expect(editor.updateWidgetSettings(dialogSettings)).toBe(true);
+    expect(widget.title).toBe("Changed");
+    expect(widget.layout.x).toBe(0);
+    dialogSettings.title = "Later";
+    expect(widget.title).toBe("Changed");
+    expect(
+      editor.updateWidgetSettings({
+        ...dialogSettings,
+        placeholder: "a".repeat(25),
+      }),
+    ).toBe(false);
+    expect(widget.title).toBe("Changed");
+    editor.cancelConfigurationChanges();
+    expect(editor.activeTab.value?.widgets).toBeUndefined();
+    expect(saveConfiguration).not.toHaveBeenCalled();
+    expect(editor.updateWidgetSettings(dialogSettings)).toBe(false);
+  });
+
+  it("adds customized library widgets with fresh IDs and independent settings", () => {
+    editor.startEditingConfiguration();
+    editor.addSearchWidget();
+
+    const settings = JSON.parse(
+      JSON.stringify(editor.activeTab.value!.widgets![0]!),
+    ) as SearchWidget;
+
+    settings.title = "Web";
+    settings.engine = "bing";
+    settings.showButton = false;
+    expect(editor.addSearchWidget(settings)).toBe(true);
+    expect(editor.activeTab.value!.widgets![1]).toMatchObject({
+      title: "Web",
+      engine: "bing",
+      showButton: false,
+      layout: { y: 2 },
+    });
+    expect(editor.activeTab.value!.widgets![1]!.id).not.toBe(settings.id);
+    expect(editor.addSearchWidget({ ...settings, title: "" })).toBe(false);
+    expect(editor.activeTab.value!.widgets).toHaveLength(2);
   });
 
   it("refuses to add cards beyond the grid boundary", () => {

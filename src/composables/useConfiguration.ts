@@ -6,6 +6,7 @@ import {
   type ConfigurationResponse,
   type GridLayout,
   isConfiguration,
+  isSearchWidget,
   isValidGridLayout,
   type SearchWidget,
   tabPagePath,
@@ -288,7 +289,7 @@ export function useConfiguration() {
     }
   }
 
-  function addSearchWidget(): void {
+  function addSearchWidget(settings?: SearchWidget): boolean {
     const tab = activeTab.value;
 
     if (
@@ -297,7 +298,11 @@ export function useConfiguration() {
       !tab ||
       (tab.widgets?.length ?? 0) >= 64
     ) {
-      return;
+      return false;
+    }
+
+    if (settings && !isSearchWidget(settings)) {
+      return false;
     }
 
     const layout = activeTabLayout.value;
@@ -309,7 +314,7 @@ export function useConfiguration() {
     if (bottom + 2 > 64) {
       message.value =
         "No room below the current cards. Move or remove a card first.";
-      return;
+      return false;
     }
 
     const identifier = Array.from(
@@ -325,9 +330,39 @@ export function useConfiguration() {
       title: "Search",
       engine: "duckduckgo",
       placeholder: "Search the web",
+      ...(settings
+        ? {
+            ...settings,
+            id: `search-${identifier}`,
+            layout: { x: 0, y: bottom, w: 6, h: 2 },
+          }
+        : {}),
     };
 
     tab.widgets = [...(tab.widgets ?? []), widget];
+    return true;
+  }
+
+  function updateWidgetSettings(settings: SearchWidget): boolean {
+    const widget = activeTab.value?.widgets?.find(
+      (candidate) => candidate.id === settings.id,
+    );
+
+    if (!draft.value || busy.value || !widget) {
+      return false;
+    }
+
+    const updated = {
+      ...settings,
+      id: widget.id,
+      layout: { ...widget.layout },
+    };
+
+    if (!isSearchWidget(updated)) {
+      return false;
+    }
+    Object.assign(widget, updated);
+    return true;
   }
 
   function removeWidget(widgetId: string): void {
@@ -351,6 +386,7 @@ export function useConfiguration() {
     window.addEventListener("popstate", handleHistoryNavigation);
     void reloadConfiguration();
   });
+
   onBeforeUnmount(() => {
     window.removeEventListener("popstate", handleHistoryNavigation);
     activeRequest?.abort();
@@ -379,6 +415,7 @@ export function useConfiguration() {
     navigateToTab,
     updateTabLayout,
     addSearchWidget,
+    updateWidgetSettings,
     removeWidget,
   };
 }

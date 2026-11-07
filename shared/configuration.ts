@@ -106,6 +106,13 @@ export function isValidGridLayout(layout: unknown): layout is GridLayout {
   );
 }
 
+export function isSearchWidget(value: unknown): value is SearchWidget {
+  return (
+    Value.Check(SearchWidgetSchema, value) &&
+    isValidGridLayout([{ id: value.id, ...value.layout }])
+  );
+}
+
 export function tabPagePath(name: string): string {
   const slug = name
     .normalize("NFKC")

@@ -6,6 +6,16 @@ import vue from "eslint-plugin-vue";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+const declarationSpacing = [
+  { blankLine: "always", prev: ["const", "let", "var"], next: "*" },
+  { blankLine: "always", prev: "*", next: ["const", "let", "var"] },
+  {
+    blankLine: "any",
+    prev: ["const", "let", "var"],
+    next: ["const", "let", "var"],
+  },
+];
+
 export default defineConfig(
   globalIgnores([
     "dist/**",
@@ -59,14 +69,19 @@ export default defineConfig(
   {
     rules: {
       curly: ["error", "all"],
+      "padding-line-between-statements": ["error", ...declarationSpacing],
+    },
+  },
+  {
+    files: ["**/*.{test,spec}.{js,mjs,cjs,ts,tsx}"],
+    rules: {
       "padding-line-between-statements": [
         "error",
-        { blankLine: "always", prev: ["const", "let", "var"], next: "*" },
-        { blankLine: "always", prev: "*", next: ["const", "let", "var"] },
+        ...declarationSpacing,
         {
-          blankLine: "any",
-          prev: ["const", "let", "var"],
-          next: ["const", "let", "var"],
+          blankLine: "always",
+          prev: "multiline-expression",
+          next: "multiline-expression",
         },
       ],
     },

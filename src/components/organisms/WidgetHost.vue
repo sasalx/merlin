@@ -13,10 +13,11 @@ const props = withDefaults(
     widgetType: string;
     title: string;
     settings: SearchWidget;
+    preview?: boolean;
     active?: boolean;
     editable?: boolean;
   }>(),
-  { active: true, editable: false },
+  { active: true, editable: false, preview: false },
 );
 
 defineEmits<{ edit: []; remove: [] }>();
@@ -79,6 +80,7 @@ onErrorCaptured(() => {
         :data="data"
         :settings="settings"
         :editable="editable"
+        :preview="preview"
       />
     </div>
   </section>

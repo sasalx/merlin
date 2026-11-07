@@ -67,6 +67,7 @@ function mountWidget(loader: WidgetLoader | undefined, active = true) {
 beforeEach(() => {
   vi.stubGlobal("IntersectionObserver", VisibilityObserver);
 });
+
 afterEach(() => {
   cleanup.splice(0).forEach((unmount) => unmount());
   observers.length = 0;

@@ -71,7 +71,7 @@ export function useSearchFocus(
           (target) =>
             target instanceof HTMLElement &&
             (target.isContentEditable ||
-              ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A"].includes(
+              ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A", "DIALOG"].includes(
                 target.tagName,
               ) ||
               ["textbox", "combobox", "dialog"].includes(

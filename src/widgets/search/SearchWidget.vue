@@ -8,19 +8,23 @@ import { buildSearchUrl } from "./navigation";
 import { useSearchFocus } from "~/composables/useSearchFocus";
 import type { SearchWidget } from "~shared/configuration";
 
-const props = defineProps<{ settings: SearchWidget; editable: boolean }>();
+const props = defineProps<{
+  settings: SearchWidget;
+  editable: boolean;
+  preview?: boolean;
+}>();
 const query = ref("");
 const composingQuery = ref(false);
 const searchInput = useTemplateRef<HTMLInputElement>("searchInput");
 
 useSearchFocus(
   searchInput,
-  () => props.settings.autofocus === true,
-  () => props.settings.focusShortcut === true,
+  () => !props.preview && props.settings.autofocus === true,
+  () => !props.preview && props.settings.focusShortcut === true,
 );
 
 function submitSearch(): void {
-  if (props.editable || composingQuery.value) {
+  if (props.preview || props.editable || composingQuery.value) {
     return;
   }
 
@@ -39,7 +43,10 @@ function submitSearch(): void {
     :aria-label="settings.title"
     @submit.prevent="submitSearch"
   >
-    <div class="search-widget__field">
+    <div
+      class="search-widget__field"
+      :class="{ 'search-widget__field--enter': settings.showButton === false }"
+    >
       <BaseIcon name="search" class="search-widget__icon" />
       <input
         ref="searchInput"
@@ -56,6 +63,11 @@ function submitSearch(): void {
         @keydown.enter="
           ($event.isComposing || composingQuery) && $event.preventDefault()
         "
+      />
+      <BaseIcon
+        v-if="settings.showButton === false"
+        name="enter"
+        class="search-widget__enter"
       />
     </div>
     <BaseButton
@@ -80,13 +92,19 @@ function submitSearch(): void {
     flex: 1;
     min-width: 0;
   }
-  &__icon {
+  &__icon,
+  &__enter {
     position: absolute;
-    left: var(--spacing-sp3);
     top: 50%;
     transform: translateY(-50%);
     color: var(--color-text-muted);
     pointer-events: none;
+  }
+  &__icon {
+    left: var(--spacing-sp3);
+  }
+  &__enter {
+    right: var(--spacing-sp3);
   }
   input {
     flex: 1;
@@ -100,6 +118,9 @@ function submitSearch(): void {
     border: 1px solid var(--color-border-muted);
     border-radius: var(--radius-control);
     font: inherit;
+  }
+  &__field--enter input {
+    padding-right: calc(var(--spacing-sp3) * 2 + 18px);
   }
 }
 @media (max-width: 760px) {

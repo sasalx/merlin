@@ -45,6 +45,7 @@ beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), "merlin-save-"));
   filePath = join(directory, "config.yaml");
 });
+
 afterEach(async () => {
   vi.clearAllMocks();
   await rm(directory, { recursive: true, force: true });
@@ -169,6 +170,7 @@ describe("Tab configuration", () => {
       }),
     ).toBe(false);
   });
+
   it("builds name-based paths and rejects ambiguous or reserved names", () => {
     expect(tabPagePath("My Work")).toBe("/my-work");
     expect(tabPagePath("  Work & Notes  ")).toBe("/work-notes");
@@ -185,6 +187,7 @@ describe("Tab configuration", () => {
       expect(isConfiguration({ ...configuration, tabs })).toBe(false);
     }
   });
+
   it.each([
     [],
     [
@@ -252,6 +255,7 @@ describe("Revision-safe configuration writes", () => {
       },
       revision: current.revision,
     });
+
     expect(
       (await restarted.load()).configuration.tabs[0]?.widgets,
     ).toBeUndefined();
@@ -379,6 +383,7 @@ describe("Revision-safe configuration writes", () => {
     vi.mocked(rename).mockRejectedValueOnce(
       new Error("Simulated filesystem failure"),
     );
+
     await expect(
       store.save({
         configuration: { ...configuration, title: "Changed" },
@@ -389,6 +394,7 @@ describe("Revision-safe configuration writes", () => {
     expect(
       (await readdir(directory)).filter((name) => name.endsWith(".tmp")),
     ).toEqual([]);
+
     expect(
       (
         await store.save({

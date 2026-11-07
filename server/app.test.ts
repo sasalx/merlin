@@ -21,22 +21,27 @@ describe("Production HTTP boundary", () => {
       join(directory, "data", "private.yaml"),
       "secret: must-not-be-served",
     );
+
     await writeFile(
       join(clientDir, "index.html"),
       "<!doctype html><title>Homepage</title>",
     );
+
     await writeFile(
       join(clientDir, "favicon.svg"),
       Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),
     );
+
     await writeFile(
       join(clientDir, "merlin-logo.svg"),
       Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),
     );
+
     await writeFile(
       join(clientDir, "assets", "index-abcdefgh.js"),
       'console.log("fixture");',
     );
+
     await writeFile(
       join(clientDir, "assets", "index-abcdefgh.css"),
       "body { color: white; }",
@@ -46,10 +51,12 @@ describe("Production HTTP boundary", () => {
       join(clientDir, "assets", "index-abcdefgh.js.map"),
       "private source map",
     );
+
     await symlink(
       join(directory, "data", "private.yaml"),
       join(clientDir, "assets", "private-abcdefgh.js"),
     );
+
     app = await createApp({
       host: "127.0.0.1",
       port: 3000,
@@ -203,12 +210,15 @@ describe("Production HTTP boundary", () => {
       expect(response.headers["content-security-policy"]).toContain(
         "default-src 'none'",
       );
+
       expect(response.headers["content-security-policy"]).toContain(
         "script-src 'self'",
       );
+
       expect(response.headers["content-security-policy"]).toContain(
         "frame-ancestors 'none'",
       );
+
       expect(response.headers["content-security-policy"]).not.toMatch(
         /unsafe-inline|unsafe-eval/,
       );

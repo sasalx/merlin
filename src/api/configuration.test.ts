@@ -36,6 +36,7 @@ describe("Configuration response boundary", () => {
       "fetch",
       vi.fn().mockResolvedValue(new Response("conflict", { status: 409 })),
     );
+
     await expect(
       saveConfiguration(
         {
@@ -69,10 +70,12 @@ describe("Configuration response boundary", () => {
         }),
       ),
     );
+
     await expect(
       loadConfiguration(new AbortController().signal),
     ).rejects.toThrow("invalid");
   });
+
   it("accepts validated settings with a fallback warning", async () => {
     const payload = {
       configuration: {
@@ -138,6 +141,7 @@ describe("Configuration response boundary", () => {
         options.signal?.throwIfAborted();
       }),
     );
+
     await expect(loadConfiguration(controller.signal)).rejects.toMatchObject({
       name: "AbortError",
     });

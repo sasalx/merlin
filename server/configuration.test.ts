@@ -57,6 +57,7 @@ describe("Configuration file lifecycle", () => {
     directory = await mkdtemp(join(tmpdir(), "merlin-config-"));
     filePath = join(directory, "config.yaml");
   });
+
   afterEach(async () => {
     await rm(directory, { recursive: true, force: true });
   });

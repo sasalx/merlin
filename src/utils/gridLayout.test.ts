@@ -26,6 +26,7 @@ describe("GridStack 14 float mode", () => {
         { id: "small", x: 3, y: 3, w: 2, h: 1 },
       ]),
     ).toBe(false);
+
     expect(
       hasMatchingGridLayout(engine.nodes, [
         { id: "different", x: 3, y: 3, w: 1, h: 1 },
@@ -42,6 +43,7 @@ describe("GridStack 14 float mode", () => {
 
     expect(hasMatchingGridLayout(nodes, [...nodes].reverse())).toBe(true);
   });
+
   it("keeps the exact lower-half placement and preserves gaps after movement", () => {
     const engine = new GridStackEngine({ column: gridColumns, mode: "float" });
     const large = engine.addNode({ id: "large", x: 0, y: 0, w: 2, h: 2 });

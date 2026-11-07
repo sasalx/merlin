@@ -8,17 +8,23 @@ const configuration = defineModel<Configuration>({ required: true });
 
 defineProps<{ busy: boolean; canSave: boolean }>();
 defineEmits<{
-  save: [];
-  cancel: [];
+  close: [];
   add: [];
-  addWidget: [];
   remove: [tabId: string];
   move: [tabId: string, direction: -1 | 1];
 }>();
 </script>
 
 <template>
-  <form class="configuration-editor" @submit.prevent="$emit('save')">
+  <aside class="configuration-editor" aria-label="Page and tab settings">
+    <BaseButton
+      class="configuration-editor__close"
+      variant="quiet"
+      aria-label="Close page and tab settings"
+      @click="$emit('close')"
+    >
+      <BaseIcon name="close" />
+    </BaseButton>
     <fieldset :disabled="busy">
       <legend>Page settings</legend>
       <p class="configuration-editor__desktop-note">
@@ -81,27 +87,24 @@ defineEmits<{
         </li>
       </ol>
       <p v-if="configuration.tabs.length === 1">Keep at least one tab.</p>
-      <BaseButton variant="quiet" @click="$emit('addWidget')">
-        + Add search widget
-      </BaseButton>
-      <slot />
       <p v-if="!canSave" role="status">
         Use a page title and distinct tab names of 1–16 characters with letters
         or numbers. Names must produce different URLs; “api” and “assets” are
-        reserved. Check widget settings and available grid space too.
+        reserved.
       </p>
-      <div class="configuration-editor__actions">
-        <BaseButton type="submit" :busy="busy" :disabled="!canSave">
-          Save
-        </BaseButton>
-        <BaseButton variant="quiet" @click="$emit('cancel')">Cancel</BaseButton>
-      </div>
     </fieldset>
-  </form>
+  </aside>
 </template>
 
 <style scoped lang="scss">
 .configuration-editor {
+  &__close {
+    position: absolute;
+    top: var(--spacing-sp2);
+    right: var(--spacing-sp2);
+    display: grid;
+    place-items: center;
+  }
   &__desktop-note {
     display: none;
   }
@@ -187,11 +190,6 @@ defineEmits<{
     button {
       min-width: 44px;
     }
-  }
-  fieldset > &__actions {
-    margin-top: var(--spacing-sp3);
-    padding-top: var(--spacing-sp4);
-    border-top: 1px solid var(--color-border-muted);
   }
 }
 @media (max-width: 760px) {

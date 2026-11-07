@@ -4,11 +4,11 @@ import { defineAsyncComponent, ref, watch } from "vue";
 import BaseButton from "~/components/atoms/BaseButton.vue";
 import BaseIcon from "~/components/atoms/BaseIcon.vue";
 import ConfigurationEditor from "~/components/molecules/ConfigurationEditor.vue";
-import SearchWidgetSettings from "~/components/molecules/SearchWidgetSettings.vue";
 import WidgetHost from "~/components/organisms/WidgetHost.vue";
 
 import { useConfiguration } from "~/composables/useConfiguration";
 import { provideSearchFocusScope } from "~/composables/useSearchFocus";
+import type { SearchWidget } from "~shared/configuration";
 
 const {
   configuration,
@@ -32,17 +32,47 @@ const {
   navigateToTab,
   updateTabLayout,
   addSearchWidget,
+  updateWidgetSettings,
   removeWidget,
 } = useConfiguration();
 
 const DashboardGrid = defineAsyncComponent(
   () => import("~/components/organisms/DashboardGrid.vue"),
 );
-const editingWidgetId = ref<string>();
+const WidgetDialog = defineAsyncComponent(
+  () => import("~/components/organisms/WidgetDialog.vue"),
+);
+const widgetDialog = ref<{ widget?: SearchWidget }>();
+const settingsPanelOpen = ref(true);
+
+function openWidgetLibrary(): void {
+  message.value = null;
+  widgetDialog.value = {};
+}
+
+function openWidgetSettings(widget: SearchWidget): void {
+  message.value = null;
+  widgetDialog.value = { widget };
+}
+
+function applyWidgetSettings(settings: SearchWidget): void {
+  const applied = widgetDialog.value?.widget
+    ? updateWidgetSettings(settings)
+    : addSearchWidget(settings);
+
+  if (applied) {
+    widgetDialog.value = undefined;
+  } else if (!message.value) {
+    message.value =
+      "Could not apply widget settings. Check available space and try again.";
+  }
+}
+
 const { handleSearchShortcut } = provideSearchFocusScope();
 
 watch([editing, activeTabId], () => {
-  editingWidgetId.value = undefined;
+  widgetDialog.value = undefined;
+  settingsPanelOpen.value = true;
 });
 </script>
 
@@ -71,7 +101,34 @@ watch([editing, activeTabId], () => {
           {{ tab.name || "Unnamed tab" }}
         </a>
       </nav>
-      <span v-if="editing" class="shell__editing">Editing</span>
+      <div v-if="editing" class="shell__actions">
+        <BaseButton variant="quiet" :disabled="busy" @click="openWidgetLibrary">
+          + Add widget
+        </BaseButton>
+        <BaseButton
+          variant="quiet"
+          :disabled="busy"
+          :aria-expanded="settingsPanelOpen"
+          aria-controls="page-tab-settings"
+          @click="settingsPanelOpen = !settingsPanelOpen"
+        >
+          Page / tabs
+        </BaseButton>
+        <BaseButton
+          :busy="busy"
+          :disabled="!canSave"
+          @click="saveConfigurationChanges"
+        >
+          Save
+        </BaseButton>
+        <BaseButton
+          variant="quiet"
+          :disabled="busy"
+          @click="cancelConfigurationChanges"
+        >
+          Cancel
+        </BaseButton>
+      </div>
       <BaseButton
         v-else
         variant="quiet"
@@ -120,10 +177,7 @@ watch([editing, activeTabId], () => {
                 :title="widget.title"
                 :settings="widget"
                 :editable="editing && !busy"
-                @edit="
-                  editingWidgetId =
-                    editingWidgetId === widget.id ? undefined : widget.id
-                "
+                @edit="openWidgetSettings(widget)"
                 @remove="removeWidget(widget.id)"
               />
             </template>
@@ -131,33 +185,31 @@ watch([editing, activeTabId], () => {
         </DashboardGrid>
         <div v-else class="empty-page" />
         <ConfigurationEditor
-          v-if="draft"
+          v-if="draft && settingsPanelOpen"
+          id="page-tab-settings"
           v-model="draft"
           :busy="busy"
           :can-save="canSave"
-          @save="saveConfigurationChanges"
-          @cancel="cancelConfigurationChanges"
+          @close="settingsPanelOpen = false"
           @add="addTab"
           @remove="removeTab"
           @move="moveTab"
-          @add-widget="addSearchWidget"
-        >
-          <SearchWidgetSettings
-            v-for="widget in activeTab?.widgets?.filter(
-              (candidate) => candidate.id === editingWidgetId,
-            ) ?? []"
-            :key="widget.id"
-            :settings="widget"
-          />
-        </ConfigurationEditor>
+        />
       </div>
     </main>
+    <WidgetDialog
+      v-if="widgetDialog"
+      :initial-widget="widgetDialog.widget"
+      :error="message"
+      @close="widgetDialog = undefined"
+      @confirm="applyWidgetSettings"
+    />
   </div>
 </template>
 
 <style scoped lang="scss">
 .shell {
-  width: min(100% - var(--spacing-sp8), 1600px);
+  width: 85%;
   min-height: 100svh;
   margin-inline: auto;
   padding-top: var(--spacing-sp3);
@@ -188,9 +240,11 @@ watch([editing, activeTabId], () => {
     place-items: center;
     flex-shrink: 0;
   }
-  &__editing {
-    color: var(--color-accent);
-    font-size: var(--type-small);
+  &__actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--spacing-sp2);
   }
   &__main {
     padding-block: var(--spacing-sp6);
@@ -270,9 +324,14 @@ watch([editing, activeTabId], () => {
   .shell {
     width: calc(100% - var(--spacing-sp4));
     &__header {
+      flex-wrap: wrap;
       gap: var(--spacing-sp3);
       padding-inline: var(--spacing-sp3);
     }
+  }
+  .shell__actions {
+    width: 100%;
+    border-top: 1px solid var(--color-border-muted);
   }
   .tab-navigation {
     gap: var(--spacing-sp4);

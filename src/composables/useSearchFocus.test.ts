@@ -83,6 +83,7 @@ function mountSearchFocus(
         ]),
       ),
     );
+
     Object.defineProperty(event, "composedPath", {
       value: () => (properties.target ? [properties.target] : []),
     });
@@ -101,13 +102,16 @@ describe("Search focus", () => {
     expect(
       mountSearchFocus({ autofocus: true }).input.focus,
     ).toHaveBeenCalledOnce();
+
     expect(
       mountSearchFocus({ autofocus: true, disabled: true }).input.focus,
     ).not.toHaveBeenCalled();
+
     expect(
       mountSearchFocus({ autofocus: true, offscreen: true }).input.focus,
     ).not.toHaveBeenCalled();
   });
+
   it("handles plain s only while enabled and unregisters from its Vue scope on unmount", () => {
     const control = mountSearchFocus({ shortcut: true });
 
@@ -129,6 +133,7 @@ describe("Search focus", () => {
     control.pressKey();
     expect(control.input.focus).toHaveBeenCalledOnce();
   });
+
   it("leaves typing, disabled shortcuts and hidden/disabled inputs alone", () => {
     const control = mountSearchFocus({ shortcut: true });
     const typingTarget = new HTMLElement();
@@ -141,6 +146,7 @@ describe("Search focus", () => {
       mountSearchFocus({ shortcut: true, disabled: true }).pressKey()
         .defaultPrevented,
     ).toBe(false);
+
     expect(
       mountSearchFocus({ shortcut: true, offscreen: true }).pressKey()
         .defaultPrevented,

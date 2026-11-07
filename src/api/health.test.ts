@@ -10,6 +10,7 @@ describe("health check", () => {
       "fetch",
       vi.fn().mockResolvedValue(Response.json({ status: "ok" })),
     );
+
     await expect(
       checkHealth(new AbortController().signal),
     ).resolves.toBeUndefined();
@@ -30,6 +31,7 @@ describe("health check", () => {
       "fetch",
       vi.fn().mockResolvedValue(new Response("<html>fallback</html>")),
     );
+
     await expect(checkHealth(new AbortController().signal)).rejects.toThrow(
       /unsuccessful/,
     );
@@ -42,6 +44,7 @@ describe("health check", () => {
         .fn()
         .mockResolvedValue(Response.json({ status: "ok" }, { status: 503 })),
     );
+
     await expect(checkHealth(new AbortController().signal)).rejects.toThrow(
       /unsuccessful/,
     );
@@ -58,9 +61,11 @@ describe("health check", () => {
         throw new TypeError("Network unavailable");
       }),
     );
+
     await expect(checkHealth(controller.signal)).rejects.toMatchObject({
       name: "AbortError",
     });
+
     await expect(checkHealth(new AbortController().signal)).rejects.toThrow(
       "Network unavailable",
     );
