@@ -1,6 +1,10 @@
 {
   "compilerOptions": {
-    "paths": { "~/*": ["./src/*"], "~shared/*": ["./shared/*"] },
+    "paths": {
+      "~/*": ["./src/*"],
+      "~shared/*": ["./shared/*"],
+      "~common/*": ["./common/*"]
+    },
     "target": "ES2023",
     "strict": true,
     "noUncheckedIndexedAccess": true,

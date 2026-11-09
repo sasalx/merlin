@@ -15,6 +15,7 @@ const props = defineProps<{
 }>();
 const query = ref("");
 const composingQuery = ref(false);
+const searchError = ref<string | null>(null);
 const searchInput = useTemplateRef<HTMLInputElement>("searchInput");
 
 useSearchFocus(
@@ -28,10 +29,18 @@ function submitSearch(): void {
     return;
   }
 
-  const destination = buildSearchUrl(query.value, props.settings.engine);
+  const destination = buildSearchUrl(
+    query.value,
+    props.settings.engine,
+    props.settings.engines,
+    props.settings.bangs,
+  );
 
   if (destination) {
     window.location.assign(destination);
+  } else if (query.value.trim()) {
+    searchError.value =
+      "Enter a search query or a valid http:// or https:// address.";
   }
 }
 </script>
@@ -58,6 +67,7 @@ function submitSearch(): void {
         maxlength="2048"
         autocomplete="off"
         :disabled="editable"
+        @input="searchError = null"
         @compositionstart="composingQuery = true"
         @compositionend="composingQuery = false"
         @keydown.enter="
@@ -77,15 +87,24 @@ function submitSearch(): void {
     >
       Search
     </BaseButton>
+    <p v-if="searchError" class="search-widget__error" role="alert">
+      {{ searchError }}
+    </p>
   </form>
 </template>
 
 <style scoped lang="scss">
 .search-widget {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-sp2);
   min-height: 100%;
+  &__error {
+    flex-basis: 100%;
+    font-size: var(--type-small);
+    color: var(--color-danger);
+  }
   &__field {
     position: relative;
     display: flex;

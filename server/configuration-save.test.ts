@@ -14,10 +14,11 @@ import { stringify } from "yaml";
 
 import {
   type Configuration,
-  isConfiguration,
+  isValidConfiguration,
   isValidGridLayout,
   tabPagePath,
 } from "../shared/configuration.ts";
+import { defaultSearchEngines } from "../shared/search.ts";
 import {
   createConfigurationStore,
   parseConfiguration,
@@ -54,7 +55,7 @@ afterEach(async () => {
 describe("Tab configuration", () => {
   it("rejects the removed split widget format", () => {
     const source =
-      "# Keep this comment\nversion: 2\ntitle: Merlin\ntabs:\n  - id: home\n    name: Home\n    layout:\n      - id: search-old\n        x: 2\n        y: 1\n        w: 6\n        h: 2\n    widgets:\n      - id: search-old\n        type: search\n        title: Search\n        engine: bing\n        placeholder: Find\n        showTitle: false\n";
+      "# Keep this comment\nversion: 2\ntitle: Merlin\ntabs:\n  - id: home\n    name: Home\n    layout:\n      - id: search-old\n        x: 2\n        y: 1\n        w: 6\n        h: 2\n    widgets:\n      - id: search-old\n        type: search\n        title: Search\n        engine: google\n        placeholder: Find\n        showTitle: false\n";
 
     expect(() => parseConfiguration(source)).toThrow();
   });
@@ -63,6 +64,9 @@ describe("Tab configuration", () => {
     const store = await createConfigurationStore(directory);
     const loaded = await store.load();
     const widget = {
+      engines: defaultSearchEngines.map((engine) => ({ ...engine })),
+      bangs: [],
+
       id: "search-main",
       type: "search" as const,
       title: "Search",
@@ -81,7 +85,7 @@ describe("Tab configuration", () => {
       ],
     };
 
-    expect(isConfiguration(updated)).toBe(true);
+    expect(isValidConfiguration(updated)).toBe(true);
     await store.save({ configuration: updated, revision: loaded.revision });
 
     const restarted = await createConfigurationStore(directory);
@@ -96,7 +100,7 @@ describe("Tab configuration", () => {
       [{ ...widget, query: "private" }],
     ]) {
       expect(
-        isConfiguration({
+        isValidConfiguration({
           ...updated,
           tabs: [{ ...updated.tabs[0], widgets: invalidWidgets }],
         }),
@@ -108,6 +112,72 @@ describe("Tab configuration", () => {
     });
     expect((await restarted.load()).configuration).toEqual(configuration);
     expect(await readFile(filePath, "utf8")).not.toContain("widgets:");
+  });
+
+  it("persists custom engines and bangs across restart and refuses invalid replacements", async () => {
+    const store = await createConfigurationStore(directory);
+    const loaded = await store.load();
+    const engines = [
+      {
+        id: "web",
+        name: "Web",
+        urlTemplate: "https://example.com/search?q={query}",
+      },
+      {
+        id: "docs",
+        name: "Docs",
+        urlTemplate: "https://docs.example.com/{query}",
+      },
+    ];
+    const bangs = [
+      {
+        name: "Web bang",
+        bang: "!web",
+        urlTemplate: "https://example.com/?q={query}",
+      },
+      {
+        name: "YouTube",
+        bang: "!yt",
+        urlTemplate: "https://www.youtube.com/results?search_query={query}",
+      },
+    ];
+    const updated: Configuration = {
+      ...configuration,
+      tabs: [
+        {
+          id: "home",
+          name: "Home",
+          widgets: [
+            {
+              id: "search-custom",
+              type: "search",
+              title: "Search",
+              engine: "web",
+              engines,
+              bangs,
+              placeholder: "Find",
+              layout: { x: 0, y: 0, w: 6, h: 2 },
+            },
+          ],
+        },
+      ],
+    };
+
+    await store.save({ configuration: updated, revision: loaded.revision });
+
+    const restarted = await createConfigurationStore(directory);
+    const current = await restarted.load();
+
+    expect(current.configuration).toEqual(updated);
+    bangs[1]!.bang = "!WEB";
+    await expect(
+      restarted.save({ configuration: updated, revision: current.revision }),
+    ).rejects.toThrow();
+    expect((await restarted.load()).revision).toBe(current.revision);
+    expect(
+      (await restarted.load()).configuration.tabs[0]?.widgets?.[0]?.bangs?.[1]
+        ?.bang,
+    ).toBe("!yt");
   });
 
   it("accepts the required grid gap and rejects overlaps, invalid bounds and identifiers", () => {
@@ -129,7 +199,7 @@ describe("Tab configuration", () => {
     ]) {
       expect(isValidGridLayout(invalid)).toBe(false);
       expect(
-        isConfiguration({
+        isValidConfiguration({
           ...configuration,
           tabs: [
             {
@@ -139,10 +209,15 @@ describe("Tab configuration", () => {
                 const { id, ...geometry } = item!;
 
                 return {
+                  engines: defaultSearchEngines.map((engine) => ({
+                    ...engine,
+                  })),
+                  bangs: [],
+
                   id,
                   type: "search",
                   title: "Search",
-                  engine: "bing",
+                  engine: "google",
                   placeholder: "Find",
                   layout: geometry,
                 };
@@ -161,10 +236,13 @@ describe("Tab configuration", () => {
       tabs: [{ id: "home", name: "b".repeat(16) }],
     };
 
-    expect(isConfiguration(valid)).toBe(true);
-    expect(isConfiguration({ ...valid, title: "a".repeat(17) })).toBe(false);
+    expect(isValidConfiguration(valid)).toBe(true);
+    expect(isValidConfiguration({ ...valid, title: "a".repeat(17) })).toBe(
+      false,
+    );
+
     expect(
-      isConfiguration({
+      isValidConfiguration({
         ...valid,
         tabs: [{ id: "home", name: "b".repeat(17) }],
       }),
@@ -184,7 +262,7 @@ describe("Tab configuration", () => {
       [{ id: "first", name: "API" }],
       [{ id: "first", name: "Assets" }],
     ]) {
-      expect(isConfiguration({ ...configuration, tabs })).toBe(false);
+      expect(isValidConfiguration({ ...configuration, tabs })).toBe(false);
     }
   });
 
@@ -201,7 +279,7 @@ describe("Tab configuration", () => {
       name: "Tab",
     })),
   ])("rejects empty/duplicate/invalid/excess tabs", (tabs) => {
-    expect(isConfiguration({ ...configuration, tabs })).toBe(false);
+    expect(isValidConfiguration({ ...configuration, tabs })).toBe(false);
   });
 });
 
@@ -225,6 +303,9 @@ describe("Revision-safe configuration writes", () => {
           id: "home",
           name: "Home",
           widgets: layout.map((item) => ({
+            engines: defaultSearchEngines.map((engine) => ({ ...engine })),
+            bangs: [],
+
             id: item.id,
             type: "search" as const,
             title: "Search",
@@ -261,8 +342,9 @@ describe("Revision-safe configuration writes", () => {
     ).toBeUndefined();
   });
 
-  it("upgrades legacy YAML only on Save and preserves comments across reorder/rename", async () => {
-    const source = "# My homepage\nversion: 1\ntitle: Merlin # My title\n";
+  it("preserves current YAML comments across reorder/rename", async () => {
+    const source =
+      "# My homepage\nversion: 2\ntitle: Merlin # My title\ntabs:\n  - id: home\n    name: Home\n";
 
     await writeFile(filePath, source);
 

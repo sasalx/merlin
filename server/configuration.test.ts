@@ -11,39 +11,40 @@ import {
 
 describe("YAML configuration validation", () => {
   it("reads comments and round-trips valid Unicode settings", () => {
-    const configuration = { version: 1, title: "Merlin — 花" };
+    const configuration = {
+      version: 2,
+      title: "Merlin — 花",
+      tabs: [{ id: "home", name: "Home" }],
+    };
 
     expect(
       parseConfiguration("# Keep this comment\n" + stringify(configuration)),
-    ).toEqual({
-      ...configuration,
-      version: 2,
-      tabs: [{ id: "home", name: "Home" }],
-    });
+    ).toEqual(configuration);
   });
 
   it.each([
     "",
     "[]",
     "version: 2\ntitle: Merlin",
-    "version: '1'\ntitle: Merlin",
-    "version: 1\ntitle: false",
-    "version: 1\ntitle: ''",
-    "version: 1\ntitle: '   '",
-    `version: 1\ntitle: ${"a".repeat(81)}`,
-    'version: 1\ntitle: "line\\nbreak"',
-    'version: 1\ntitle: "\\0"',
-    "%YAML 1.1\n---\nversion: 1\ntitle: Merlin",
-    "version: 1\ntitle: Merlin\nextra: true",
-    "version: 1\ntitle: first\ntitle: second",
-    "version: 1\ntitle: [",
-    "version: 1\ntitle: Merlin\n---\nversion: 1\ntitle: second",
-    "version: 1\ntitle: !custom Merlin",
+    "version: 1\ntitle: Merlin",
+    "version: '2'\ntitle: Merlin",
+    "version: 2\ntitle: false",
+    "version: 2\ntitle: ''",
+    "version: 2\ntitle: '   '",
+    `version: 2\ntitle: ${"a".repeat(81)}`,
+    'version: 2\ntitle: "line\\nbreak"',
+    'version: 2\ntitle: "\\0"',
+    "%YAML 1.1\n---\nversion: 2\ntitle: Merlin",
+    "version: 2\ntitle: Merlin\nextra: true",
+    "version: 2\ntitle: first\ntitle: second",
+    "version: 2\ntitle: [",
+    "version: 2\ntitle: Merlin\n---\nversion: 2\ntitle: second",
+    "version: 2\ntitle: !custom Merlin",
     "version: &version 1\ntitle: *version",
-    "version: 1\ntitle: &title [*title]",
-    `version: 1\ntitle: ${"[".repeat(2000)}1${"]".repeat(2000)}`,
-    `# ${"a".repeat(16 * 1024)}\nversion: 1\ntitle: Merlin`,
-    "version: 1\ntitle: Merlin\n__proto__: { polluted: true }",
+    "version: 2\ntitle: &title [*title]",
+    `version: 2\ntitle: ${"[".repeat(2000)}1${"]".repeat(2000)}`,
+    `# ${"a".repeat(16 * 1024)}\nversion: 2\ntitle: Merlin`,
+    "version: 2\ntitle: Merlin\n__proto__: { polluted: true }",
   ])("rejects invalid or unsafe YAML: %j", (source) => {
     expect(() => parseConfiguration(source)).toThrow();
   });
@@ -75,7 +76,8 @@ describe("Configuration file lifecycle", () => {
       warning: null,
     });
 
-    const source = "# My settings\nversion: 1\ntitle: Avalon # Keep this too\n";
+    const source =
+      "# My settings\nversion: 2\ntitle: Avalon # Keep this too\ntabs:\n  - id: home\n    name: Home\n";
 
     await writeFile(filePath, source);
     expect((await store.load()).configuration.title).toBe("Avalon");
@@ -87,7 +89,10 @@ describe("Configuration file lifecycle", () => {
   });
 
   it("keeps the last valid settings after an invalid edit and recovers after correction", async () => {
-    await writeFile(filePath, "version: 1\ntitle: Avalon\n");
+    await writeFile(
+      filePath,
+      "version: 2\ntitle: Avalon\ntabs:\n  - id: home\n    name: Home\n",
+    );
 
     const store = await createConfigurationStore(directory);
 
@@ -101,7 +106,12 @@ describe("Configuration file lifecycle", () => {
     await expect(createConfigurationStore(directory)).rejects.toThrow(
       "Fix the YAML",
     );
-    await writeFile(filePath, "version: 1\ntitle: Recovered\n");
+
+    await writeFile(
+      filePath,
+      "version: 2\ntitle: Recovered\ntabs:\n  - id: home\n    name: Home\n",
+    );
+
     expect(await store.load()).toEqual({
       configuration: {
         version: 2,
@@ -141,7 +151,10 @@ describe("Configuration file lifecycle", () => {
   it("rejects symbolic links without reading or overwriting their targets", async () => {
     const target = join(directory, "private.yaml");
 
-    await writeFile(target, "version: 1\ntitle: Private\n");
+    await writeFile(
+      target,
+      "version: 2\ntitle: Private\ntabs:\n  - id: home\n    name: Home\n",
+    );
     await symlink(target, filePath);
     await expect(createConfigurationStore(directory)).rejects.toThrow(
       "Fix the YAML",
@@ -152,13 +165,19 @@ describe("Configuration file lifecycle", () => {
   it("serializes concurrent reads and observes the next edit on the next request", async () => {
     const store = await createConfigurationStore(directory);
 
-    await writeFile(filePath, "version: 1\ntitle: First\n");
+    await writeFile(
+      filePath,
+      "version: 2\ntitle: First\ntabs:\n  - id: home\n    name: Home\n",
+    );
 
     const firstLoad = store.load();
 
     expect(await store.load()).toEqual(await firstLoad);
     expect((await firstLoad).configuration.title).toBe("First");
-    await writeFile(filePath, "version: 1\ntitle: Second\n");
+    await writeFile(
+      filePath,
+      "version: 2\ntitle: Second\ntabs:\n  - id: home\n    name: Home\n",
+    );
     expect((await store.load()).configuration.title).toBe("Second");
   });
 });

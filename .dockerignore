@@ -10,6 +10,8 @@
 !index.html
 !src/
 !src/**
+!common/
+!common/**
 !shared/
 !shared/**
 !server/

@@ -1,12 +1,13 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import { loadConfiguration, saveConfiguration } from "~/api/configuration";
+import { createSearchWidget } from "~/widgets/search/settings";
 import {
   type Configuration,
   type ConfigurationResponse,
   type GridLayout,
-  isConfiguration,
   isSearchWidget,
+  isValidConfiguration,
   isValidGridLayout,
   type SearchWidget,
   tabPagePath,
@@ -33,7 +34,7 @@ export function useConfiguration() {
   const message = ref<string | null>(null);
   const warning = ref<string | null>(null);
   const canSave = computed(
-    () => draft.value !== undefined && isConfiguration(draft.value),
+    () => draft.value !== undefined && isValidConfiguration(draft.value),
   );
   let activeBeforeEdit = "home";
   let activeRequest: AbortController | undefined;
@@ -59,7 +60,7 @@ export function useConfiguration() {
       window.history.replaceState(
         null,
         "",
-        getTabPath(activeTabId.value) + (window.location.search ?? ""),
+        getTabPath(activeTabId.value) + window.location.search,
       );
     }
   }
@@ -81,7 +82,7 @@ export function useConfiguration() {
       window.history.pushState(
         null,
         "",
-        getTabPath(tabId) + (window.location.search ?? ""),
+        getTabPath(tabId) + window.location.search,
       );
     }
   }
@@ -147,7 +148,7 @@ export function useConfiguration() {
         window.history.replaceState(
           null,
           "",
-          getTabPath(activeTabId.value) + (window.location.search ?? ""),
+          getTabPath(activeTabId.value) + window.location.search,
         );
       } else {
         selectTabFromLocation(result.configuration);
@@ -321,23 +322,12 @@ export function useConfiguration() {
       crypto.getRandomValues(new Uint8Array(16)),
       (byte) => byte.toString(16).padStart(2, "0"),
     ).join("");
-    const widget: SearchWidget = {
-      id: `search-${identifier}`,
-      type: "search",
-      layout: { x: 0, y: bottom, w: 6, h: 2 },
-      showTitle: true,
-      showButton: true,
-      title: "Search",
-      engine: "duckduckgo",
-      placeholder: "Search the web",
-      ...(settings
-        ? {
-            ...settings,
-            id: `search-${identifier}`,
-            layout: { x: 0, y: bottom, w: 6, h: 2 },
-          }
-        : {}),
-    };
+    const widget = settings
+      ? (JSON.parse(JSON.stringify(settings)) as SearchWidget)
+      : createSearchWidget();
+
+    widget.id = `search-${identifier}`;
+    widget.layout = { x: 0, y: bottom, w: 6, h: 2 };
 
     tab.widgets = [...(tab.widgets ?? []), widget];
     return true;
@@ -353,7 +343,7 @@ export function useConfiguration() {
     }
 
     const updated = {
-      ...settings,
+      ...(JSON.parse(JSON.stringify(settings)) as SearchWidget),
       id: widget.id,
       layout: { ...widget.layout },
     };

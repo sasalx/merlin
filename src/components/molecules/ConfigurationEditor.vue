@@ -88,9 +88,8 @@ defineEmits<{
       </ol>
       <p v-if="configuration.tabs.length === 1">Keep at least one tab.</p>
       <p v-if="!canSave" role="status">
-        Use a page title and distinct tab names of 1–16 characters with letters
-        or numbers. Names must produce different URLs; “api” and “assets” are
-        reserved.
+        Use a title and unique tab names of 1–16 characters. Choose another name
+        instead of “api” or “assets”.
       </p>
     </fieldset>
   </aside>

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { useWidgetDraft } from "./useWidgetDraft";
+import { buildSearchUrl } from "~/widgets/search/navigation";
 import type { SearchWidget } from "~shared/configuration";
+import { defaultSearchEngines } from "~shared/search";
 
 describe("Widget library customization draft", () => {
   it("starts in the library, validates customization and returns an isolated copy", () => {
@@ -22,12 +24,46 @@ describe("Widget library customization draft", () => {
     expect(confirmed?.title).toBe("Web");
   });
 
+  it("starts with Google, two engines and an independent YouTube bang", () => {
+    const editor = useWidgetDraft();
+
+    editor.selectSearchWidget();
+
+    const widget = editor.copyWidgetSettings()!;
+
+    expect(widget.engine).toBe("google");
+    expect(widget.engines?.map((engine) => engine.id)).toEqual([
+      "duckduckgo",
+      "google",
+    ]);
+    expect(widget.engines?.every((engine) => !("bang" in engine))).toBe(true);
+    expect(widget.bangs).toEqual([
+      {
+        name: "YouTube",
+        bang: "!yt",
+        urlTemplate: "https://www.youtube.com/results?search_query={query}",
+      },
+    ]);
+
+    expect(
+      buildSearchUrl(
+        "!yt snow & ice",
+        widget.engine,
+        widget.engines,
+        widget.bangs,
+      ),
+    ).toBe("https://www.youtube.com/results?search_query=snow%20%26%20ice");
+  });
+
   it("keeps existing widgets unchanged while previewing or discarding settings", () => {
     const original: SearchWidget = {
+      engines: defaultSearchEngines.map((engine) => ({ ...engine })),
+      bangs: [],
+
       id: "search-test",
       type: "search",
       title: "Search",
-      engine: "bing",
+      engine: "google",
       placeholder: "Find",
       layout: { x: 1, y: 2, w: 6, h: 2 },
     };

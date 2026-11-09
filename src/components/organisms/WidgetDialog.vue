@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, useTemplateRef } from "vue";
+import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 
 import BaseButton from "~/components/atoms/BaseButton.vue";
 import BaseIcon from "~/components/atoms/BaseIcon.vue";
@@ -16,6 +16,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: []; confirm: [settings: SearchWidget] }>();
 const dialog = useTemplateRef<HTMLDialogElement>("widgetDialog");
+const validationAttempted = ref(false);
 const {
   selectedWidget,
   canApplySettings,
@@ -23,7 +24,15 @@ const {
   copyWidgetSettings,
 } = useWidgetDraft(props.initialWidget);
 
+watch(canApplySettings, (valid) => {
+  if (valid) {
+    validationAttempted.value = false;
+  }
+});
+
 function confirmWidgetSettings(): void {
+  validationAttempted.value = true;
+
   const settings = copyWidgetSettings();
 
   if (settings) {
@@ -39,7 +48,10 @@ onBeforeUnmount(() => dialog.value?.close());
   <dialog
     ref="widgetDialog"
     class="widget-dialog"
-    :class="{ 'widget-dialog--library': !selectedWidget }"
+    :class="{
+      'widget-dialog--library': !selectedWidget,
+      'widget-dialog--customizing': !!selectedWidget,
+    }"
     aria-labelledby="widget-dialog-title"
     @cancel.prevent="emit('close')"
     @keydown.stop
@@ -121,15 +133,23 @@ onBeforeUnmount(() => dialog.value?.close());
       </section>
       <form
         class="widget-dialog__settings"
+        novalidate
         @submit.prevent="confirmWidgetSettings"
       >
-        <SearchWidgetSettings v-model:settings="selectedWidget" />
-        <p v-if="!canApplySettings" class="widget-dialog__error" role="status">
-          Use a title of 1–16 characters and a placeholder of 1–24 characters.
-        </p>
-        <p v-if="error" class="widget-dialog__error" role="alert">
-          {{ error }}
-        </p>
+        <div class="widget-dialog__settings-content">
+          <SearchWidgetSettings v-model:settings="selectedWidget" />
+          <p
+            v-if="validationAttempted && !canApplySettings"
+            class="widget-dialog__error"
+            role="status"
+          >
+            Check the title, placeholder and URL templates. Engine names and
+            bang shortcuts must be unique.
+          </p>
+          <p v-if="error" class="widget-dialog__error" role="alert">
+            {{ error }}
+          </p>
+        </div>
         <footer class="widget-dialog__actions">
           <BaseButton
             v-if="!initialWidget"
@@ -139,7 +159,7 @@ onBeforeUnmount(() => dialog.value?.close());
             Back
           </BaseButton>
           <BaseButton variant="quiet" @click="emit('close')">Cancel</BaseButton>
-          <BaseButton type="submit" :disabled="!canApplySettings">
+          <BaseButton type="submit">
             {{ initialWidget ? "Apply changes" : "Add widget" }}
           </BaseButton>
         </footer>
@@ -157,14 +177,23 @@ onBeforeUnmount(() => dialog.value?.close());
   border-radius: var(--radius-panel);
   background: var(--color-surface);
   color: var(--color-text);
-  overflow: auto;
+  overflow: hidden;
+  &[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  &--customizing {
+    height: min(740px, calc(100svh - var(--spacing-sp8)));
+  }
   &--library {
+    overflow-y: auto;
     width: min(760px, calc(100% - var(--spacing-sp8)));
   }
   &::backdrop {
     background: color-mix(in srgb, var(--color-background) 80%, transparent);
   }
   &__header {
+    flex-shrink: 0;
     position: sticky;
     top: 0;
     z-index: 1;
@@ -181,11 +210,14 @@ onBeforeUnmount(() => dialog.value?.close());
     }
   }
   &__customization {
+    flex: 1;
+    min-height: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(0, 1fr) 380px;
   }
   &__preview {
     min-width: 0;
+    overflow: auto;
     padding: var(--spacing-sp6);
     background: var(--color-background);
     h2 {
@@ -204,11 +236,19 @@ onBeforeUnmount(() => dialog.value?.close());
     width: 100%;
     min-width: 0;
   }
+  &__settings-content {
+    padding: var(--spacing-sp6);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    min-height: 0;
+    flex: 1;
+  }
   &__settings {
+    min-height: 0;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
-    gap: var(--spacing-sp4);
-    padding: var(--spacing-sp6);
+    padding: 0;
     border-left: 1px solid var(--color-border-muted);
   }
   &__actions {
@@ -217,7 +257,9 @@ onBeforeUnmount(() => dialog.value?.close());
     justify-content: flex-end;
     gap: var(--spacing-sp2);
     margin-top: auto;
-    padding-top: var(--spacing-sp4);
+    padding: var(--spacing-sp4);
+    border-top: 1px solid var(--color-border-muted);
+    flex-shrink: 0;
   }
   &__error {
     color: var(--color-danger);
@@ -347,18 +389,19 @@ onBeforeUnmount(() => dialog.value?.close());
     max-height: calc(100svh - var(--spacing-sp4));
     &__customization {
       grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(120px, 30%) minmax(0, 1fr);
     }
     &__preview,
-    &__settings {
+    &__settings-content {
       padding: var(--spacing-sp4);
-    }
-    &__canvas {
-      min-height: 0;
-      padding-block: var(--spacing-sp4);
     }
     &__settings {
       border-left: 0;
       border-top: 1px solid var(--color-border-muted);
+    }
+    &__canvas {
+      min-height: 0;
+      padding-block: var(--spacing-sp4);
     }
   }
 }

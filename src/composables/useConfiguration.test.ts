@@ -29,7 +29,7 @@ let editor: ReturnType<typeof useConfiguration>;
 let unmount: () => void;
 
 beforeEach(async () => {
-  const location = { pathname: "/" };
+  const location = { pathname: "/", search: "" };
   const historyEvents = new EventTarget();
 
   vi.stubGlobal("window", {
@@ -94,12 +94,12 @@ describe("Configuration editing", () => {
     expect(widgets[0]?.id).not.toBe(widgets[1]?.id);
     expect(layout.map((item) => item.y)).toEqual([0, 2]);
     expect(editor.canSave.value).toBe(true);
-    widgets[0]!.engine = "bing";
+    widgets[0]!.engine = "duckduckgo";
     editor.activeTabId.value = "work";
     expect(editor.activeTab.value?.widgets).toBeUndefined();
     editor.addSearchWidget();
     editor.activeTabId.value = "home";
-    expect(editor.activeTab.value?.widgets?.[0]?.engine).toBe("bing");
+    expect(editor.activeTab.value?.widgets?.[0]?.engine).toBe("duckduckgo");
     editor.removeWidget(widgets[0]!.id);
     expect(editor.activeTab.value?.widgets).toHaveLength(1);
     expect(editor.activeTabLayout.value).toHaveLength(1);
@@ -145,16 +145,27 @@ describe("Configuration editing", () => {
     ) as SearchWidget;
 
     settings.title = "Web";
-    settings.engine = "bing";
+    settings.engine = "custom";
     settings.showButton = false;
+    settings.engines = [
+      {
+        id: "custom",
+        name: "Custom",
+        urlTemplate: "https://example.com/search?q={query}",
+      },
+    ];
     expect(editor.addSearchWidget(settings)).toBe(true);
     expect(editor.activeTab.value!.widgets![1]).toMatchObject({
       title: "Web",
-      engine: "bing",
+      engine: "custom",
       showButton: false,
       layout: { y: 2 },
     });
     expect(editor.activeTab.value!.widgets![1]!.id).not.toBe(settings.id);
+    settings.engines[0]!.name = "Updated";
+    expect(editor.activeTab.value!.widgets![1]!.engines?.[0]?.name).toBe(
+      "Custom",
+    );
     expect(editor.addSearchWidget({ ...settings, title: "" })).toBe(false);
     expect(editor.activeTab.value!.widgets).toHaveLength(2);
   });

@@ -2,14 +2,12 @@ import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { mkdir, open, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { Value } from "typebox/value";
 import { isMap, isSeq, parseDocument, stringify, type YAMLSeq } from "yaml";
 
 import {
   type Configuration,
   type ConfigurationResponse,
-  isConfiguration,
-  LegacyConfigurationSchema,
+  isValidConfiguration,
   type SaveConfiguration,
 } from "../shared/configuration.ts";
 
@@ -66,14 +64,7 @@ export function parseConfiguration(source: string): Configuration {
     maxAliasCount: 0,
   });
 
-  if (Value.Check(LegacyConfigurationSchema, configuration)) {
-    return {
-      ...configuration,
-      version: 2,
-      tabs: [{ id: "home", name: "Home" }],
-    };
-  }
-  if (!isConfiguration(configuration)) {
+  if (!isValidConfiguration(configuration)) {
     throw new Error(
       "Configuration requires version: 2, a title and 1–32 tabs with unique IDs and name-based URLs (api/assets are reserved).",
     );
@@ -198,7 +189,7 @@ export async function createConfigurationStore(dataDir: string) {
     },
     save(update: SaveConfiguration): Promise<ConfigurationResponse> {
       return serialize(async () => {
-        if (!isConfiguration(update.configuration)) {
+        if (!isValidConfiguration(update.configuration)) {
           throw Object.assign(
             new Error("Invalid configuration or duplicate tab IDs."),
             { statusCode: 400 },

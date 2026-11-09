@@ -1,27 +1,66 @@
-import type { SearchWidget } from "~shared/configuration";
-
-const searchEndpoints = {
-  duckduckgo: "https://duckduckgo.com/",
-  google: "https://www.google.com/search",
-  bing: "https://www.bing.com/search",
-} as const;
+import {
+  bangQueryPrefixRegex,
+  explicitUrlSchemeRegex,
+  httpUrlPrefixRegex,
+  unsafeUrlSchemeRegex,
+} from "~common/regex";
+import {
+  isSearchBangConfiguration,
+  isSearchEngineConfiguration,
+  parseNavigationUrl,
+  type SearchBang,
+  type SearchEngine,
+} from "~shared/search";
 
 export function buildSearchUrl(
   query: string,
-  engine: SearchWidget["engine"],
+  defaultEngine: string,
+  engines: readonly SearchEngine[],
+  bangs: readonly SearchBang[],
 ): string | undefined {
   const trimmedQuery = query.trim();
 
   if (
     !trimmedQuery ||
     trimmedQuery.length > 2048 ||
-    !Object.hasOwn(searchEndpoints, engine)
+    !isSearchEngineConfiguration(defaultEngine, engines) ||
+    !isSearchBangConfiguration(bangs)
+  ) {
+    return undefined;
+  }
+  if (httpUrlPrefixRegex.test(trimmedQuery)) {
+    return parseNavigationUrl(trimmedQuery)?.href;
+  }
+  if (
+    unsafeUrlSchemeRegex.test(trimmedQuery) ||
+    explicitUrlSchemeRegex.test(trimmedQuery)
   ) {
     return undefined;
   }
 
-  const destination = new URL(searchEndpoints[engine]);
+  const bangMatch = bangQueryPrefixRegex.exec(trimmedQuery);
+  const bangMapping = bangMatch
+    ? bangs.find(
+        (mapping) => mapping.bang.toLowerCase() === bangMatch[1]?.toLowerCase(),
+      )
+    : undefined;
+  const searchTarget =
+    bangMapping ?? engines.find((engine) => engine.id === defaultEngine);
+  const searchQuery = bangMapping
+    ? trimmedQuery.slice(bangMatch![0].length).trim()
+    : trimmedQuery;
 
-  destination.searchParams.set("q", trimmedQuery);
-  return destination.href;
+  if (!searchTarget || !searchQuery) {
+    return undefined;
+  }
+  try {
+    return parseNavigationUrl(
+      searchTarget.urlTemplate.replace(
+        "{query}",
+        encodeURIComponent(searchQuery),
+      ),
+    )?.href;
+  } catch {
+    return undefined;
+  }
 }

@@ -1,16 +1,25 @@
 import { type Static, Type } from "typebox";
 import { Value } from "typebox/value";
 
+import {
+  displayNamePattern,
+  engineIdPattern,
+  identifierPattern,
+  plainTextPattern,
+  revisionPattern,
+} from "../common/regex.ts";
+import {
+  isSearchBangConfiguration,
+  isSearchEngineConfiguration,
+  SearchBangsSchema,
+  SearchEnginesSchema,
+} from "./search.ts";
+
 const titleSchema = Type.String({
   minLength: 1,
   maxLength: 16,
-  pattern: "^(?=.*\\S)[^\\x00-\\x1f\\x7f]+$",
+  pattern: displayNamePattern,
 });
-
-export const LegacyConfigurationSchema = Type.Object(
-  { version: Type.Literal(1), title: titleSchema },
-  { additionalProperties: false },
-);
 
 export const gridColumns = 12;
 export const maximumGridRows = 64;
@@ -18,7 +27,7 @@ export const maximumGridRows = 64;
 const GridLayoutSchema = Type.Array(
   Type.Object(
     {
-      id: Type.String({ pattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$" }),
+      id: Type.String({ pattern: identifierPattern }),
       x: Type.Integer({ minimum: 0, maximum: gridColumns - 1 }),
       y: Type.Integer({ minimum: 0, maximum: maximumGridRows - 1 }),
       w: Type.Integer({ minimum: 1, maximum: gridColumns }),
@@ -41,7 +50,7 @@ const WidgetLayoutSchema = Type.Object(
 
 export const SearchWidgetSchema = Type.Object(
   {
-    id: Type.String({ pattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$" }),
+    id: Type.String({ pattern: identifierPattern }),
     type: Type.Literal("search"),
     layout: WidgetLayoutSchema,
     showTitle: Type.Optional(Type.Boolean()),
@@ -49,15 +58,13 @@ export const SearchWidgetSchema = Type.Object(
     autofocus: Type.Optional(Type.Boolean()),
     focusShortcut: Type.Optional(Type.Boolean()),
     title: titleSchema,
-    engine: Type.Union([
-      Type.Literal("duckduckgo"),
-      Type.Literal("google"),
-      Type.Literal("bing"),
-    ]),
+    engine: Type.String({ pattern: engineIdPattern }),
+    engines: SearchEnginesSchema,
+    bangs: SearchBangsSchema,
     placeholder: Type.String({
       minLength: 1,
       maxLength: 24,
-      pattern: "^[^\\x00-\\x1f\\x7f]+$",
+      pattern: plainTextPattern,
     }),
   },
   { additionalProperties: false },
@@ -66,7 +73,7 @@ export type SearchWidget = Static<typeof SearchWidgetSchema>;
 
 export const TabSchema = Type.Object(
   {
-    id: Type.String({ pattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$" }),
+    id: Type.String({ pattern: identifierPattern }),
     name: titleSchema,
     widgets: Type.Optional(Type.Array(SearchWidgetSchema, { maxItems: 64 })),
   },
@@ -109,6 +116,8 @@ export function isValidGridLayout(layout: unknown): layout is GridLayout {
 export function isSearchWidget(value: unknown): value is SearchWidget {
   return (
     Value.Check(SearchWidgetSchema, value) &&
+    isSearchEngineConfiguration(value.engine, value.engines) &&
+    isSearchBangConfiguration(value.bangs) &&
     isValidGridLayout([{ id: value.id, ...value.layout }])
   );
 }
@@ -124,7 +133,7 @@ export function tabPagePath(name: string): string {
   return `/${encodeURIComponent(slug)}`;
 }
 
-export function isConfiguration(value: unknown): value is Configuration {
+export function isValidConfiguration(value: unknown): value is Configuration {
   return (
     Value.Check(ConfigurationSchema, value) &&
     new Set(value.tabs.map((tab) => tab.id)).size === value.tabs.length &&
@@ -133,18 +142,20 @@ export function isConfiguration(value: unknown): value is Configuration {
     value.tabs.every(
       (tab) => !["/", "/api", "/assets"].includes(tabPagePath(tab.name)),
     ) &&
-    value.tabs.every((tab) =>
-      isValidGridLayout(
-        (tab.widgets ?? []).map((widget) => ({
-          id: widget.id,
-          ...widget.layout,
-        })),
-      ),
+    value.tabs.every(
+      (tab) =>
+        (tab.widgets ?? []).every(isSearchWidget) &&
+        isValidGridLayout(
+          (tab.widgets ?? []).map((widget) => ({
+            id: widget.id,
+            ...widget.layout,
+          })),
+        ),
     )
   );
 }
 
-export const RevisionSchema = Type.String({ pattern: "^[a-f0-9]{64}$" });
+export const RevisionSchema = Type.String({ pattern: revisionPattern });
 
 export const ConfigurationResponseSchema = Type.Object(
   {

@@ -87,7 +87,10 @@ describe("Production HTTP boundary", () => {
   it("serves validated configuration and observes manual edits without restarting", async () => {
     const filePath = join(directory, "data", "config.yaml");
 
-    await writeFile(filePath, "# Private comment\nversion: 1\ntitle: Avalon\n");
+    await writeFile(
+      filePath,
+      "# Private comment\nversion: 2\ntitle: Avalon\ntabs:\n  - id: home\n    name: Home\n",
+    );
 
     const response = await app.inject({ url: "/api/configuration", headers });
 
@@ -109,7 +112,11 @@ describe("Production HTTP boundary", () => {
 
     expect(fallback.json().configuration.title).toBe("Avalon");
     expect(fallback.json().warning).toContain("last valid");
-    await writeFile(filePath, "version: 1\ntitle: Merlin\n");
+    await writeFile(
+      filePath,
+      "version: 2\ntitle: Merlin\ntabs:\n  - id: home\n    name: Home\n",
+    );
+
     expect(
       (await app.inject({ url: "/api/configuration", headers })).json().warning,
     ).toBeNull();
@@ -138,6 +145,57 @@ describe("Production HTTP boundary", () => {
     expect(
       (await app.inject({ url: "/config.yaml", headers })).statusCode,
     ).toBe(404);
+  });
+
+  it("rejects unsafe engine templates through the HTTP API without changing saved settings", async () => {
+    const requestHeaders = { ...headers, origin: "http://homepage.test:3000" };
+    const original = (
+      await app.inject({ url: "/api/configuration", headers })
+    ).json();
+    const payload = {
+      revision: original.revision,
+      configuration: {
+        version: 2,
+        title: "Merlin",
+        tabs: [
+          {
+            id: "home",
+            name: "Home",
+            widgets: [
+              {
+                bangs: [],
+
+                id: "search-unsafe",
+                type: "search",
+                title: "Search",
+                engine: "custom",
+                placeholder: "Find",
+                layout: { x: 0, y: 0, w: 6, h: 2 },
+                engines: [
+                  {
+                    id: "custom",
+                    name: "Custom",
+                    urlTemplate: "javascript:alert('{query}')",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    };
+    const response = await app.inject({
+      method: "PUT",
+      url: "/api/configuration",
+      headers: requestHeaders,
+      payload,
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(
+      (await app.inject({ url: "/api/configuration", headers })).json()
+        .revision,
+    ).toBe(original.revision);
   });
 
   it("serves HTML and hashed assets with appropriate content and cache headers", async () => {
@@ -198,7 +256,10 @@ describe("Production HTTP boundary", () => {
     for (const url of ["/unknown", "/work/extra", "/%252e%252e", "/.env"]) {
       expect((await app.inject({ url, headers })).statusCode).toBe(404);
     }
-    await writeFile(filePath, "version: 1\ntitle: Merlin\n");
+    await writeFile(
+      filePath,
+      "version: 2\ntitle: Merlin\ntabs:\n  - id: home\n    name: Home\n",
+    );
     expect((await app.inject({ url: "/work", headers })).statusCode).toBe(404);
   });
 

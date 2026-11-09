@@ -73,7 +73,7 @@ describe("Configuration response boundary", () => {
 
     await expect(
       loadConfiguration(new AbortController().signal),
-    ).rejects.toThrow("invalid");
+    ).rejects.toThrow("Could not read your settings");
   });
 
   it("accepts validated settings with a fallback warning", async () => {
@@ -115,7 +115,7 @@ describe("Configuration response boundary", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(payload)));
     await expect(
       loadConfiguration(new AbortController().signal),
-    ).rejects.toThrow("invalid");
+    ).rejects.toThrow("Could not read your settings");
   });
 
   it.each([

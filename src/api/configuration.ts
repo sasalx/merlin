@@ -3,7 +3,7 @@ import { Value } from "typebox/value";
 import {
   type ConfigurationResponse,
   ConfigurationResponseSchema,
-  isConfiguration,
+  isValidConfiguration,
   type SaveConfiguration,
 } from "~shared/configuration";
 
@@ -33,9 +33,9 @@ async function readResponse(
 
   if (
     !Value.Check(ConfigurationResponseSchema, payload) ||
-    !isConfiguration(payload.configuration)
+    !isValidConfiguration(payload.configuration)
   ) {
-    throw new Error("Configuration response was invalid.");
+    throw new Error("Could not read your settings. Try again.");
   }
   return payload;
 }
@@ -56,16 +56,14 @@ export async function saveConfiguration(
 
   if (response.status === 409) {
     throw new Error(
-      "Configuration changed in another window or on disk. Cancel and reload before saving again.",
+      "Settings changed elsewhere. Cancel and reload before saving again.",
     );
   }
   if (
     !response.ok ||
     !response.headers.get("content-type")?.startsWith("application/json")
   ) {
-    throw new Error(
-      "Save failed. Your edits are kept here; check the server and config.yaml, then retry or cancel.",
-    );
+    throw new Error("Could not save. Your changes are still here. Try again.");
   }
   return readResponse(response);
 }

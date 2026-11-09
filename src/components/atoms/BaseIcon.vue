@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   ArrowDown,
+  ArrowLeft,
   ArrowUp,
   CornerDownLeft,
   Pencil,
@@ -11,6 +12,7 @@ import {
 const icons = {
   edit: Pencil,
   arrowUp: ArrowUp,
+  arrowLeft: ArrowLeft,
   arrowDown: ArrowDown,
   close: X,
   search: Search,

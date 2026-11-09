@@ -1,5 +1,6 @@
 import { computed, ref } from "vue";
 
+import { createSearchWidget } from "~/widgets/search/settings";
 import { isSearchWidget, type SearchWidget } from "~shared/configuration";
 
 export function useWidgetDraft(initialWidget?: SearchWidget) {
@@ -11,18 +12,7 @@ export function useWidgetDraft(initialWidget?: SearchWidget) {
   const canApplySettings = computed(() => isSearchWidget(selectedWidget.value));
 
   function selectSearchWidget(): void {
-    selectedWidget.value = {
-      id: "preview-search",
-      type: "search",
-      title: "Search",
-      engine: "duckduckgo",
-      placeholder: "Search the web",
-      showTitle: true,
-      showButton: true,
-      autofocus: false,
-      focusShortcut: false,
-      layout: { x: 0, y: 0, w: 6, h: 2 },
-    };
+    selectedWidget.value = createSearchWidget();
   }
 
   function copyWidgetSettings(): SearchWidget | undefined {
