@@ -19,6 +19,7 @@
     "lint:fix": "eslint . --fix --max-warnings 0",
     "typecheck": "vue-tsc -b --noEmit",
     "test": "vitest run",
+    "test:browser": "pnpm build && vitest run --config vitest.browser.config.ts",
     "build": "vite build && tsc -b tsconfig.server.json --force",
     "start": "node --env-file-if-exists=.env dist/server/index.js",
     "start:dev": "pnpm dev:client & pnpm dev:server"
@@ -50,6 +51,7 @@
     "vitest": "5.0.5",
     "vue": "3.5.44",
     "vue-eslint-parser": "^10.4.1",
-    "vue-tsc": "3.3.14"
+    "vue-tsc": "3.3.14",
+    "webdriverio": "10.2.0"
   }
 }
