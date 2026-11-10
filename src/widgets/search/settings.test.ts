@@ -48,7 +48,7 @@ describe("Search engine configuration", () => {
     "https://example.com/{query}/{other}",
     "https://example.com/\\path?q={query}",
     "https://example.com/search?q={query}\n",
-    "https://example.com/" + "a".repeat(2048) + "?q={query}",
+    "https://example.com/" + "a".repeat(120) + "?q={query}",
   ])("rejects invalid templates: %j", (template) => {
     expect(isSearchUrlTemplate(template)).toBe(false);
   });

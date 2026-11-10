@@ -8,11 +8,6 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": [
-    "src/**/*.ts",
-    "src/**/*.vue",
-    "shared/**/*.ts",
-    "common/**/*.ts"
-  ],
+  "include": ["src/**/*.ts", "src/**/*.vue", "shared/**/*.ts"],
   "exclude": ["src/**/*.test.ts"]
 }

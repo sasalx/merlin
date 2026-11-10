@@ -12,6 +12,6 @@
     "declaration": true,
     "noEmitOnError": true
   },
-  "include": ["server/**/*.ts", "shared/**/*.ts", "common/**/*.ts"],
+  "include": ["server/**/*.ts", "shared/**/*.ts"],
   "exclude": ["server/**/*.test.ts"]
 }

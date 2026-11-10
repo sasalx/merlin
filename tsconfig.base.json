@@ -2,8 +2,7 @@
   "compilerOptions": {
     "paths": {
       "~/*": ["./src/*"],
-      "~shared/*": ["./shared/*"],
-      "~common/*": ["./common/*"]
+      "~shared/*": ["./shared/*"]
     },
     "target": "ES2023",
     "strict": true,

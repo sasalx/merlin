@@ -280,6 +280,10 @@ describe("Production HTTP boundary", () => {
         "frame-ancestors 'none'",
       );
 
+      expect(response.headers["content-security-policy"]).toContain(
+        "form-action http: https:",
+      );
+
       expect(response.headers["content-security-policy"]).not.toMatch(
         /unsafe-inline|unsafe-eval/,
       );

@@ -8,7 +8,7 @@ import {
   httpUrlPrefixRegex,
   templateBraceRegex,
   whitespaceOrBackslashRegex,
-} from "../common/regex.ts";
+} from "./regex.ts";
 
 export const SearchEnginesSchema = Type.Array(
   Type.Object(
@@ -19,7 +19,10 @@ export const SearchEnginesSchema = Type.Array(
         maxLength: 16,
         pattern: displayNamePattern,
       }),
-      urlTemplate: Type.String({ minLength: 1, maxLength: 2048 }),
+      urlTemplate: Type.String({ minLength: 1, maxLength: 120 }),
+      suggestionUrlTemplate: Type.Optional(
+        Type.String({ minLength: 1, maxLength: 120 }),
+      ),
     },
     { additionalProperties: false },
   ),
@@ -31,12 +34,16 @@ export const defaultSearchEngines: readonly SearchEngine[] = [
   {
     id: "duckduckgo",
     name: "DuckDuckGo",
-    urlTemplate: "https://duckduckgo.com/?q={query}",
+    urlTemplate: "https://duckduckgo.com/?q={query}&kl=uk-en",
+    suggestionUrlTemplate:
+      "https://duckduckgo.com/ac/?q={query}&type=list&kl=uk-en",
   },
   {
     id: "google",
     name: "Google",
-    urlTemplate: "https://www.google.com/search?q={query}",
+    urlTemplate: "https://www.google.com/search?q={query}&hl=en&lr=lang_en",
+    suggestionUrlTemplate:
+      "https://suggestqueries.google.com/complete/search?client=firefox&q={query}&hl=en&gl=gb",
   },
 ];
 
@@ -49,7 +56,7 @@ export const SearchBangsSchema = Type.Array(
         pattern: displayNamePattern,
       }),
       bang: Type.String({ pattern: bangPattern }),
-      urlTemplate: Type.String({ minLength: 1, maxLength: 2048 }),
+      urlTemplate: Type.String({ minLength: 1, maxLength: 120 }),
     },
     { additionalProperties: false },
   ),
@@ -104,7 +111,7 @@ export function parseNavigationUrl(value: string): URL | undefined {
 
 export function isSearchUrlTemplate(template: string): boolean {
   if (
-    template.length > 2048 ||
+    template.length > 120 ||
     template.split("{query}").length !== 2 ||
     templateBraceRegex.test(template.replace("{query}", ""))
   ) {
@@ -136,6 +143,11 @@ export function isSearchEngineConfiguration(
     new Set(engines.map((engine) => engine.id)).size === engines.length &&
     new Set(engines.map((engine) => engine.name.trim().toLowerCase())).size ===
       engines.length &&
-    engines.every((engine) => isSearchUrlTemplate(engine.urlTemplate))
+    engines.every(
+      (engine) =>
+        isSearchUrlTemplate(engine.urlTemplate) &&
+        (engine.suggestionUrlTemplate === undefined ||
+          isSearchUrlTemplate(engine.suggestionUrlTemplate)),
+    )
   );
 }

@@ -19,6 +19,17 @@ const selectedBang = computed(() =>
     : settings.value.bangs[selectedBangIndex.value],
 );
 
+function setAutocompleteUrl(value: string): void {
+  if (!selectedEngine.value) {
+    return;
+  }
+  if (value) {
+    selectedEngine.value.suggestionUrlTemplate = value;
+  } else {
+    delete selectedEngine.value.suggestionUrlTemplate;
+  }
+}
+
 function addSearchEngine(): void {
   const engines = settings.value.engines;
 
@@ -176,11 +187,22 @@ function removeSearchBang(index: number): void {
           :id="`engine-template-${settings.id}`"
           v-model="selectedEngine.urlTemplate"
           placeholder="https://example.com/search?q={query}"
-          maxlength="2048"
+          maxlength="120"
           required
         />
+        <label :for="`engine-autocomplete-${settings.id}`">
+          Autocomplete URL (optional)
+        </label>
+        <input
+          :id="`engine-autocomplete-${settings.id}`"
+          :value="selectedEngine.suggestionUrlTemplate ?? ''"
+          placeholder="https://example.com/suggest?q={query}"
+          maxlength="120"
+          @input="setAutocompleteUrl(($event.target as HTMLInputElement).value)"
+        />
         <p class="search-settings__hint">
-          Use one {query} in an HTTP/HTTPS URL.
+          Use one {query} in each URL. Leave it blank to disable it or enter a
+          custom provider URL.
         </p>
       </template>
       <template v-else>
@@ -259,7 +281,7 @@ function removeSearchBang(index: number): void {
           :id="`bang-template-${settings.id}`"
           v-model="selectedBang.urlTemplate"
           placeholder="https://example.com/find?q={query}"
-          maxlength="2048"
+          maxlength="120"
           required
         />
         <p class="search-settings__hint">

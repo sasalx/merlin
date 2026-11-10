@@ -1,9 +1,33 @@
 import { describe, expect, it } from "vitest";
 
-import { buildSearchUrl } from "./navigation";
+import { buildSearchFormTarget, buildSearchUrl } from "./navigation";
 import { defaultSearchEngines } from "~shared/search";
 
 describe("Search navigation", () => {
+  it("preserves encoded queries, repeated parameters and fragments for native form submission", () => {
+    expect(
+      buildSearchFormTarget(
+        "https://example.com/find?q=caf%C3%A9%20%26%20ice&tag=one&tag=two#results",
+      ),
+    ).toEqual({
+      action: "https://example.com/find#results",
+      parameters: [
+        ["q", "café & ice"],
+        ["tag", "one"],
+        ["tag", "two"],
+      ],
+    });
+
+    expect(buildSearchFormTarget("https://example.com/find/caf%C3%A9")).toEqual(
+      {
+        action: "https://example.com/find/caf%C3%A9",
+        parameters: [],
+      },
+    );
+    expect(buildSearchFormTarget(undefined)).toBeUndefined();
+    expect(buildSearchFormTarget("javascript:alert(1)")).toBeUndefined();
+  });
+
   it.each(["duckduckgo", "google"] as const)(
     "encodes queries for %s without allowing query injection",
     (engine) => {
@@ -14,7 +38,13 @@ describe("Search navigation", () => {
 
       expect(destination.protocol).toBe("https:");
       expect(destination.searchParams.get("q")).toBe(query);
-      expect([...destination.searchParams]).toHaveLength(1);
+      expect(destination.searchParams.getAll("q")).toEqual([query]);
+      if (engine === "google") {
+        expect(destination.searchParams.get("hl")).toBe("en");
+        expect(destination.searchParams.get("lr")).toBe("lang_en");
+      } else {
+        expect(destination.searchParams.get("kl")).toBe("uk-en");
+      }
       expect(destination.hash).toBe("");
     },
   );
@@ -25,7 +55,7 @@ describe("Search navigation", () => {
     ).toBeUndefined();
 
     expect(
-      buildSearchUrl("a".repeat(2049), "google", defaultSearchEngines, []),
+      buildSearchUrl("a".repeat(121), "google", defaultSearchEngines, []),
     ).toBeUndefined();
 
     expect(
@@ -38,14 +68,14 @@ describe("Search navigation", () => {
     ).toBeUndefined();
 
     expect(
-      buildSearchUrl("a".repeat(2048), "google", defaultSearchEngines, []),
+      buildSearchUrl("a".repeat(120), "google", defaultSearchEngines, []),
     ).toBeDefined();
   });
 
-  it("bounds encoded destination length as well as the original input", () => {
+  it("accepts encoded Unicode within the raw query length limit", () => {
     expect(
-      buildSearchUrl("ࠀ".repeat(2048), "google", defaultSearchEngines, []),
-    ).toBeUndefined();
+      buildSearchUrl("ࠀ".repeat(120), "google", defaultSearchEngines, []),
+    ).toBeDefined();
   });
 
   it("keeps unknown bangs and the reserved history prefix as ordinary search text", () => {

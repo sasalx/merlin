@@ -7,7 +7,7 @@ import {
   identifierPattern,
   plainTextPattern,
   revisionPattern,
-} from "../common/regex.ts";
+} from "./regex.ts";
 import {
   isSearchBangConfiguration,
   isSearchEngineConfiguration,

@@ -3,7 +3,7 @@ import {
   explicitUrlSchemeRegex,
   httpUrlPrefixRegex,
   unsafeUrlSchemeRegex,
-} from "~common/regex";
+} from "~shared/regex";
 import {
   isSearchBangConfiguration,
   isSearchEngineConfiguration,
@@ -11,6 +11,18 @@ import {
   type SearchBang,
   type SearchEngine,
 } from "~shared/search";
+
+export function buildSearchFormTarget(destination: string | undefined) {
+  const target = destination ? parseNavigationUrl(destination) : undefined;
+
+  if (!target) {
+    return undefined;
+  }
+  return {
+    action: `${target.origin}${target.pathname}${target.hash}`,
+    parameters: Array.from(target.searchParams.entries()),
+  };
+}
 
 export function buildSearchUrl(
   query: string,
@@ -22,7 +34,7 @@ export function buildSearchUrl(
 
   if (
     !trimmedQuery ||
-    trimmedQuery.length > 2048 ||
+    trimmedQuery.length > 120 ||
     !isSearchEngineConfiguration(defaultEngine, engines) ||
     !isSearchBangConfiguration(bangs)
   ) {
@@ -59,6 +71,32 @@ export function buildSearchUrl(
         "{query}",
         encodeURIComponent(searchQuery),
       ),
+    )?.href;
+  } catch {
+    return undefined;
+  }
+}
+
+export function buildEngineQueryUrl(
+  query: string,
+  defaultEngine: string,
+  engines: readonly SearchEngine[],
+): string | undefined {
+  const trimmed = query.trim();
+
+  if (
+    !trimmed ||
+    trimmed.length > 120 ||
+    !isSearchEngineConfiguration(defaultEngine, engines)
+  ) {
+    return undefined;
+  }
+
+  const engine = engines.find((entry) => entry.id === defaultEngine)!;
+
+  try {
+    return parseNavigationUrl(
+      engine.urlTemplate.replace("{query}", encodeURIComponent(trimmed)),
     )?.href;
   } catch {
     return undefined;
