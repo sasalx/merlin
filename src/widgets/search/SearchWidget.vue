@@ -10,7 +10,10 @@ import {
   buildSearchUrl,
 } from "./navigation";
 import { useSearchFocus } from "~/composables/useSearchFocus";
-import { useSearchSuggestions } from "~/composables/useSearchSuggestions";
+import {
+  type SearchSuggestion,
+  useSearchSuggestions,
+} from "~/composables/useSearchSuggestions";
 import type { SearchWidget } from "~shared/configuration";
 
 const props = defineProps<{
@@ -25,6 +28,7 @@ const searchInput = useTemplateRef<HTMLInputElement>("searchInput");
 const suggestionsListId = useId();
 const suggestionsAnchor = `--search-${suggestionsListId}`;
 const suggestionsPanel = useTemplateRef<HTMLDivElement>("suggestionsPanel");
+const searchEnabled = computed(() => !props.preview && !props.editable);
 const {
   results: searchSuggestions,
   selectedIndex: selectedSuggestionIndex,
@@ -42,41 +46,38 @@ const {
     props.settings.engines.find(
       (engine) => engine.id === props.settings.engine,
     ),
-  () => !props.preview && !props.editable,
+  () => searchEnabled.value,
   () => composingQuery.value,
 );
 const searchSubmission = computed(() => {
-  if (props.preview || props.editable) {
+  if (!searchEnabled.value) {
     return undefined;
   }
 
   const selectedSuggestion =
     searchSuggestions.value[selectedSuggestionIndex.value];
-  const destination =
-    selectedSuggestion?.kind === "history"
-      ? selectedSuggestion.url
-      : selectedSuggestion?.kind === "autocomplete"
-        ? buildEngineQueryUrl(
-            selectedSuggestion.query,
-            props.settings.engine,
-            props.settings.engines,
-          )
-        : historyOnly.value
-          ? undefined
-          : buildSearchUrl(
-              query.value,
-              props.settings.engine,
-              props.settings.engines,
-              props.settings.bangs,
-            );
 
-  return buildSearchFormTarget(destination);
+  if (selectedSuggestion) {
+    return buildSearchFormTarget(getSuggestionUrl(selectedSuggestion));
+  }
+  if (historyOnly.value) {
+    return undefined;
+  }
+  return buildSearchFormTarget(
+    buildSearchUrl(
+      query.value,
+      props.settings.engine,
+      props.settings.engines,
+      props.settings.bangs,
+    ),
+  );
 });
 const suggestionsMessage = computed(() => {
-  if (props.preview || props.editable || composingQuery.value) {
-    return "";
-  }
-  if (searchSuggestions.value.length) {
+  if (
+    !searchEnabled.value ||
+    composingQuery.value ||
+    searchSuggestions.value.length
+  ) {
     return "";
   }
   if (historyOnly.value) {
@@ -98,6 +99,20 @@ const suggestionsMessage = computed(() => {
   }
   return "";
 });
+
+function getSuggestionUrl(suggestion: SearchSuggestion): string | undefined {
+  if (!searchEnabled.value) {
+    return undefined;
+  }
+  if (suggestion.kind === "history") {
+    return suggestion.url;
+  }
+  return buildEngineQueryUrl(
+    suggestion.query,
+    props.settings.engine,
+    props.settings.engines,
+  );
+}
 
 watch(
   [() => searchSuggestions.value.length, suggestionsMessage],
@@ -133,20 +148,17 @@ useSearchFocus(
 );
 
 function validateSearchSubmission(event: SubmitEvent): void {
-  if (props.preview || props.editable || composingQuery.value) {
+  if (!searchEnabled.value || composingQuery.value) {
     event.preventDefault();
     return;
   }
-  if (historyOnly.value && !searchSubmission.value) {
-    event.preventDefault();
+  if (searchSubmission.value) {
     return;
   }
-  if (!searchSubmission.value) {
-    event.preventDefault();
-    if (query.value.trim()) {
-      searchError.value =
-        "Enter a search query or a valid http:// or https:// address.";
-    }
+  event.preventDefault();
+  if (query.value.trim() && !historyOnly.value) {
+    searchError.value =
+      "Enter a search query or a valid http:// or https:// address.";
   }
 }
 </script>
@@ -236,17 +248,7 @@ function validateSearchSubmission(event: SubmitEvent): void {
         >
           <a
             :id="`${suggestionsListId}-${index}`"
-            :href="
-              !editable && !preview
-                ? match.kind === 'history'
-                  ? match.url
-                  : buildEngineQueryUrl(
-                      match.query,
-                      settings.engine,
-                      settings.engines,
-                    )
-                : undefined
-            "
+            :href="getSuggestionUrl(match)"
             role="option"
             tabindex="-1"
             :aria-selected="index === selectedSuggestionIndex"

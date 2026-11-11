@@ -25,6 +25,7 @@ function mountSuggestions() {
   });
 
   const query = ref("");
+  const widgetId = ref("search-test");
   const enabled = ref(true);
   const composing = ref(false);
   const engine = ref<SearchEngine>({
@@ -50,7 +51,7 @@ function mountSuggestions() {
     setup() {
       suggestions = useSearchSuggestions(
         () => query.value,
-        () => "search-test",
+        () => widgetId.value,
         () => engine.value,
         () => enabled.value,
         () => composing.value,
@@ -65,6 +66,7 @@ function mountSuggestions() {
   return {
     ...suggestions,
     query,
+    widgetId,
     engine,
     enabled,
     composing,
@@ -98,6 +100,34 @@ describe("Search autocomplete", () => {
     expect(control.selectedIndex.value).toBe(0);
     control.moveSuggestionSelection(1);
     expect(control.selectedIndex.value).toBe(1);
+  });
+
+  it("reloads only when query-relevant engine settings or widget identity change", async () => {
+    vi.mocked(loadAutocompleteSuggestions).mockResolvedValue(["cats food"]);
+
+    const control = mountSuggestions();
+
+    control.query.value = "cats";
+    await vi.advanceTimersByTimeAsync(100);
+    control.engine.value.name = "Renamed engine";
+    control.engine.value.urlTemplate = "https://other.example/search?q={query}";
+    await vi.advanceTimersByTimeAsync(100);
+    expect(loadAutocompleteSuggestions).toHaveBeenCalledTimes(1);
+    expect(requestHistory).toHaveBeenCalledTimes(1);
+    control.engine.value.suggestionUrlTemplate =
+      "https://other.example/suggest?q={query}";
+    await vi.advanceTimersByTimeAsync(100);
+    expect(loadAutocompleteSuggestions).toHaveBeenCalledTimes(2);
+    control.widgetId.value = "other-search";
+    await vi.advanceTimersByTimeAsync(100);
+    expect(loadAutocompleteSuggestions).toHaveBeenLastCalledWith(
+      "other-search",
+      "google",
+      "cats",
+      expect.any(AbortSignal),
+    );
+    expect(loadAutocompleteSuggestions).toHaveBeenCalledTimes(3);
+    expect(requestHistory).toHaveBeenCalledTimes(3);
   });
 
   it("does not send the reserved !! prefix to autocomplete providers", async () => {

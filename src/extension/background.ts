@@ -3,7 +3,7 @@ import {
   type HistoryResponse,
   isHistoryRequest,
 } from "../../shared/history.ts";
-import { rankHistoryMatches } from "./history.ts";
+import { historyCandidateLimit, rankHistoryMatches } from "./history.ts";
 import {
   homepagePermissionPattern,
   isHomepageFrame,
@@ -17,12 +17,15 @@ async function registerHomepageBridge(): Promise<void> {
   const registered = await browser.scripting.getRegisteredContentScripts({
     ids: ["merlin-history"],
   });
+  const requestedPattern = settings
+    ? homepagePermissionPattern(settings.homepageUrl)
+    : undefined;
   const pattern =
-    settings &&
+    requestedPattern &&
     (await browser.permissions.contains({
-      origins: [homepagePermissionPattern(settings.homepageUrl)],
+      origins: [requestedPattern],
     }))
-      ? homepagePermissionPattern(settings.homepageUrl)
+      ? requestedPattern
       : undefined;
 
   if (
@@ -116,7 +119,7 @@ async function handleExtensionMessage(
     const candidates = await browser.history.search({
       text: message.query,
       startTime: 0,
-      maxResults: 200,
+      maxResults: historyCandidateLimit,
     });
 
     return {
@@ -144,7 +147,7 @@ browser.runtime.onStartup.addListener(() => {
   void refreshHomepageRegistration();
 });
 browser.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && (changes.homepageUrl || changes.useAsNewTab)) {
+  if (area === "local" && changes.homepageUrl) {
     void refreshHomepageRegistration();
   }
 });

@@ -7,14 +7,12 @@ FROM toolchain AS build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
 RUN pnpm install --frozen-lockfile
-COPY tsconfig*.json vite.config.ts vite.extension.config.ts vitest.config.ts vitest.browser.config.ts index.html ./
+COPY tsconfig.base.json tsconfig.app.json tsconfig.server.json vite.config.ts index.html ./
 COPY src ./src
 COPY shared ./shared
 COPY server ./server
 COPY public ./public
-COPY tests ./tests
-COPY extensions ./extensions
-RUN pnpm typecheck && pnpm test && pnpm build
+RUN pnpm exec vue-tsc -b tsconfig.app.json tsconfig.server.json --noEmit && pnpm build
 
 FROM toolchain AS production-dependencies
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./

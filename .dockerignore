@@ -4,11 +4,10 @@
 !pnpm-workspace.yaml
 !patches/
 !patches/**
-!tsconfig*.json
+!tsconfig.base.json
+!tsconfig.app.json
+!tsconfig.server.json
 !vite.config.ts
-!vite.extension.config.ts
-!vitest.config.ts
-!vitest.browser.config.ts
 !index.html
 !src/
 !src/**
@@ -18,7 +17,5 @@
 !server/**
 !public/
 !public/**
-!tests/
-!tests/**
-!extensions/
-!extensions/**
+**/*.test.ts
+src/extension/

@@ -1,4 +1,8 @@
-import { type HistoryMatch, parseHistoryUrl } from "../../shared/history.ts";
+import {
+  type HistoryMatch,
+  historyTextLimit,
+  parseHistoryUrl,
+} from "../../shared/history.ts";
 import { searchWordsRegex } from "../../shared/regex.ts";
 
 interface HistoryCandidate {
@@ -7,6 +11,8 @@ interface HistoryCandidate {
   visitCount?: number | undefined;
   lastVisitTime?: number | undefined;
 }
+
+export const historyCandidateLimit = 200;
 
 export function rankHistoryMatches(
   query: string,
@@ -18,14 +24,14 @@ export function rankHistoryMatches(
   const words = text.split(searchWordsRegex);
   const matches = new Map<string, { match: HistoryMatch; score: number }>();
 
-  for (const candidate of candidates.slice(0, 200)) {
+  for (const candidate of candidates.slice(0, historyCandidateLimit)) {
     const url = parseHistoryUrl(candidate.url);
 
     if (!url) {
       continue;
     }
 
-    const title = (candidate.title || url.hostname).slice(0, 120);
+    const title = (candidate.title || url.hostname).slice(0, historyTextLimit);
     const searchable = `${title} ${url.href}`.normalize("NFKC").toLowerCase();
 
     if (!words.every((word) => searchable.includes(word))) {

@@ -55,9 +55,10 @@ export function useSearchSuggestions(
   function refreshSuggestions(): void {
     dismissSuggestions();
 
+    const trimmedQuery = query().trim();
     const text = historyOnly.value
-      ? query().trim().slice(2).trim()
-      : query().trim();
+      ? trimmedQuery.slice(2).trim()
+      : trimmedQuery;
     const selectedEngine = engine();
 
     if (!enabled() || composing() || !text || query().length > 120) {
@@ -107,10 +108,10 @@ export function useSearchSuggestions(
 
   function moveSuggestionSelection(direction: number): void {
     if (results.value.length) {
-      selectionMoved = true;
-      selectedIndex.value =
+      selectSearchSuggestion(
         (selectedIndex.value + direction + results.value.length) %
-        results.value.length;
+          results.value.length,
+      );
     }
   }
 
@@ -121,10 +122,20 @@ export function useSearchSuggestions(
     }
   }
 
-  watch([query, enabled, composing, engine], refreshSuggestions, {
-    flush: "sync",
-    deep: true,
-  });
+  watch(
+    [
+      query,
+      widgetId,
+      enabled,
+      composing,
+      () => engine()?.id,
+      () => engine()?.suggestionUrlTemplate,
+    ],
+    refreshSuggestions,
+    {
+      flush: "sync",
+    },
+  );
   watch(
     results,
     (current, previous) => {
