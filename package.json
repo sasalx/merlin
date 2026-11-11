@@ -19,8 +19,9 @@
     "lint:fix": "eslint . --fix --max-warnings 0",
     "typecheck": "vue-tsc -b --noEmit",
     "test": "vitest run",
-    "test:browser": "pnpm build && vitest run --config vitest.browser.config.ts",
+    "test:browser": "pnpm build && pnpm build:extension && vitest run --config vitest.browser.config.ts",
     "build": "vite build && tsc -b tsconfig.server.json --force",
+    "build:extension": "vite build --config vite.extension.config.ts",
     "start": "node --env-file-if-exists=.env dist/server/index.js",
     "start:dev": "pnpm dev:client & pnpm dev:server"
   },
@@ -35,6 +36,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@types/firefox-webext-browser": "143.0.1",
     "@types/node": "26.6.6",
     "@vitejs/plugin-vue": "6.0.10",
     "eslint": "10.14.0",

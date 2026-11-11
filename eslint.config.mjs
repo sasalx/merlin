@@ -62,6 +62,10 @@ export default defineConfig(
     languageOptions: { globals: globals.browser },
   },
   {
+    files: ["src/extension/**/*.{ts,vue}"],
+    languageOptions: { globals: { browser: "readonly" } },
+  },
+  {
     files: ["server/**/*.ts", "scripts/**/*.mjs", "*.{js,mjs,cjs,ts}"],
     languageOptions: { globals: globals.node },
   },

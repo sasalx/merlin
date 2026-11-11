@@ -29,9 +29,12 @@ const {
   results: searchSuggestions,
   selectedIndex: selectedSuggestionIndex,
   autocompleteStatus,
+  historyStatus,
+  historyOnly,
   dismissSuggestions,
   refreshSuggestions,
   moveSuggestionSelection,
+  selectSearchSuggestion,
 } = useSearchSuggestions(
   () => query.value,
   () => props.settings.id,
@@ -43,30 +46,52 @@ const {
   () => composingQuery.value,
 );
 const searchSubmission = computed(() => {
-  if (props.preview || props.editable || query.value.trim().startsWith("!!")) {
+  if (props.preview || props.editable) {
     return undefined;
   }
 
   const selectedSuggestion =
     searchSuggestions.value[selectedSuggestionIndex.value];
-  const destination = selectedSuggestion
-    ? buildEngineQueryUrl(
-        selectedSuggestion.query,
-        props.settings.engine,
-        props.settings.engines,
-      )
-    : buildSearchUrl(
-        query.value,
-        props.settings.engine,
-        props.settings.engines,
-        props.settings.bangs,
-      );
+  const destination =
+    selectedSuggestion?.kind === "history"
+      ? selectedSuggestion.url
+      : selectedSuggestion?.kind === "autocomplete"
+        ? buildEngineQueryUrl(
+            selectedSuggestion.query,
+            props.settings.engine,
+            props.settings.engines,
+          )
+        : historyOnly.value
+          ? undefined
+          : buildSearchUrl(
+              query.value,
+              props.settings.engine,
+              props.settings.engines,
+              props.settings.bangs,
+            );
 
   return buildSearchFormTarget(destination);
 });
 const suggestionsMessage = computed(() => {
+  if (props.preview || props.editable || composingQuery.value) {
+    return "";
+  }
   if (searchSuggestions.value.length) {
     return "";
+  }
+  if (historyOnly.value) {
+    if (!query.value.trim().slice(2).trim()) {
+      return "";
+    }
+    if (historyStatus.value === "loading") {
+      return "Searching history…";
+    }
+    if (historyStatus.value === "unavailable") {
+      return "Enable the Merlin extension for history search.";
+    }
+    if (historyStatus.value === "ready") {
+      return "No history matches.";
+    }
   }
   if (autocompleteStatus.value === "unavailable") {
     return "Autocomplete unavailable.";
@@ -112,7 +137,7 @@ function validateSearchSubmission(event: SubmitEvent): void {
     event.preventDefault();
     return;
   }
-  if (query.value.trim().startsWith("!!")) {
+  if (historyOnly.value && !searchSubmission.value) {
     event.preventDefault();
     return;
   }
@@ -206,27 +231,30 @@ function validateSearchSubmission(event: SubmitEvent): void {
       >
         <li
           v-for="(match, index) in searchSuggestions"
-          :key="match.query"
+          :key="match.kind === 'history' ? match.url : match.query"
           role="presentation"
         >
           <a
             :id="`${suggestionsListId}-${index}`"
             :href="
               !editable && !preview
-                ? buildEngineQueryUrl(
-                    match.query,
-                    settings.engine,
-                    settings.engines,
-                  )
+                ? match.kind === 'history'
+                  ? match.url
+                  : buildEngineQueryUrl(
+                      match.query,
+                      settings.engine,
+                      settings.engines,
+                    )
                 : undefined
             "
             role="option"
             tabindex="-1"
             :aria-selected="index === selectedSuggestionIndex"
             @pointerdown.prevent
-            @pointermove="selectedSuggestionIndex = index"
+            @pointermove="selectSearchSuggestion(index)"
           >
-            {{ match.title }}
+            <span>{{ match.title }}</span>
+            <small v-if="match.kind === 'history'">{{ match.url }}</small>
           </a>
         </li>
       </ul>
@@ -282,6 +310,12 @@ function validateSearchSubmission(event: SubmitEvent): void {
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
+      small {
+        display: block;
+        color: var(--color-text-muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
       &[aria-selected="true"] {
         background: var(--color-surface-raised);
       }

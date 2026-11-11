@@ -6,7 +6,9 @@
 !patches/**
 !tsconfig*.json
 !vite.config.ts
+!vite.extension.config.ts
 !vitest.config.ts
+!vitest.browser.config.ts
 !index.html
 !src/
 !src/**
@@ -16,3 +18,7 @@
 !server/**
 !public/
 !public/**
+!tests/
+!tests/**
+!extensions/
+!extensions/**

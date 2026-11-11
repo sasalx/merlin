@@ -11,6 +11,7 @@
   },
   "include": [
     "vite.config.ts",
+    "vite.extension.config.ts",
     "vitest.config.ts",
     "server/**/*.ts",
     "src/**/*.test.ts",

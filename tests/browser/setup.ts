@@ -23,7 +23,12 @@ const fixture: Configuration = {
   ],
 };
 
-export function setupBrowserTests(): void {
+export function setupBrowserTests(
+  options: {
+    firefoxPreferences?: Record<string, string | number | boolean>;
+    systemAccess?: boolean;
+  } = {},
+): void {
   let app: Awaited<ReturnType<typeof createApp>> | undefined;
 
   beforeAll(async () => {
@@ -37,17 +42,32 @@ export function setupBrowserTests(): void {
       clientDir: resolve("dist/client"),
     });
     await app.listen({ host: "127.0.0.1", port: 4187 });
-    browser = await remote({
-      logLevel: "error",
-      connectionRetryCount: 0,
-      waitforTimeout: 5000,
-      capabilities: {
-        browserName: "firefox",
-        "moz:firefoxOptions": {
-          args: headless ? ["-headless"] : [],
+
+    const previousSystemAccess = process.env.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS;
+
+    if (options.systemAccess) {
+      process.env.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS = "1";
+    }
+    try {
+      browser = await remote({
+        logLevel: "error",
+        connectionRetryCount: 0,
+        waitforTimeout: 5000,
+        capabilities: {
+          browserName: "firefox",
+          "moz:firefoxOptions": {
+            args: headless ? ["-headless"] : [],
+            prefs: options.firefoxPreferences ?? {},
+          },
         },
-      },
-    });
+      });
+    } finally {
+      if (previousSystemAccess === undefined) {
+        delete process.env.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS;
+      } else {
+        process.env.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS = previousSystemAccess;
+      }
+    }
   });
 
   beforeEach(async () => {

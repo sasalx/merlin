@@ -5,6 +5,7 @@ export const unsafeUrlSchemeRegex =
 export const bangQueryPrefixRegex = /^(![a-z0-9][a-z0-9_-]{0,15})(?:\s+|$)/i;
 export const whitespaceOrBackslashRegex = /[\s\\]/;
 export const templateBraceRegex = /[{}]/;
+export const searchWordsRegex = /\s+/u;
 
 export const identifierPattern = "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$";
 export const engineIdPattern = "^[a-z][a-z0-9-]{0,31}$";

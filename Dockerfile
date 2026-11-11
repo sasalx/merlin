@@ -7,11 +7,13 @@ FROM toolchain AS build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
 RUN pnpm install --frozen-lockfile
-COPY tsconfig*.json vite.config.ts vitest.config.ts index.html ./
+COPY tsconfig*.json vite.config.ts vite.extension.config.ts vitest.config.ts vitest.browser.config.ts index.html ./
 COPY src ./src
 COPY shared ./shared
 COPY server ./server
 COPY public ./public
+COPY tests ./tests
+COPY extensions ./extensions
 RUN pnpm typecheck && pnpm test && pnpm build
 
 FROM toolchain AS production-dependencies

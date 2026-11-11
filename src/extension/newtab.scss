@@ -1,0 +1,7 @@
+@use "sass:map";
+@use "../styles/tokens";
+
+:root {
+  color-scheme: dark;
+  background: map.get(tokens.$colors, background);
+}

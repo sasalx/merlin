@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "types": ["vite/client", "firefox-webext-browser"],
+    "composite": false
+  },
+  "include": ["src/extension/**/*.ts", "src/extension/**/*.vue"],
+  "exclude": ["src/extension/**/*.test.ts"]
+}

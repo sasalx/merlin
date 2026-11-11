@@ -507,4 +507,24 @@ describe("Search widget in Firefox", () => {
       "!docs removed query",
     );
   });
+
+  it("keeps !! history-only when the extension is not installed", async () => {
+    await mockAutocomplete(["must not be requested"]);
+
+    const requests = await browser.mock(`${origin}/api/autocomplete`, {
+      method: "post",
+    });
+
+    requests.respond(
+      { suggestions: ["must not be shown"] },
+      { statusCode: 200, fetchResponse: false },
+    );
+    await browser.$("aria/Web search query").setValue("!! unavailable history");
+    await browser
+      .$("p=Enable the Merlin extension for history search.")
+      .waitForDisplayed();
+    await browser.keys("Enter");
+    expect(new URL(await browser.getUrl()).pathname).toBe("/home");
+    expect(requests.calls).toHaveLength(0);
+  });
 });

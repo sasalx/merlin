@@ -3,9 +3,11 @@ import { createRenderer, ref } from "vue";
 
 import { useSearchSuggestions } from "./useSearchSuggestions";
 import { loadAutocompleteSuggestions } from "~/api/autocomplete";
+import { requestHistory } from "~/widgets/search/history";
 import type { SearchEngine } from "~shared/search";
 
 vi.mock("~/api/autocomplete", () => ({ loadAutocompleteSuggestions: vi.fn() }));
+vi.mock("~/widgets/search/history", () => ({ requestHistory: vi.fn() }));
 
 const cleanups: (() => void)[] = [];
 
@@ -17,6 +19,10 @@ afterEach(() => {
 
 function mountSuggestions() {
   vi.useFakeTimers();
+  vi.mocked(requestHistory).mockResolvedValue({
+    available: false,
+    matches: [],
+  });
 
   const query = ref("");
   const enabled = ref(true);
@@ -84,10 +90,11 @@ describe("Search autocomplete", () => {
       expect.any(AbortSignal),
     );
 
-    expect(control.results.value.map((entry) => entry.query)).toEqual([
-      "cats food",
-      "cats sleep",
-    ]);
+    expect(
+      control.results.value.map((entry) =>
+        entry.kind === "autocomplete" ? entry.query : entry.url,
+      ),
+    ).toEqual(["cats food", "cats sleep"]);
     expect(control.selectedIndex.value).toBe(0);
     control.moveSuggestionSelection(1);
     expect(control.selectedIndex.value).toBe(1);
@@ -164,5 +171,101 @@ describe("Search autocomplete", () => {
     await vi.advanceTimersByTimeAsync(200);
     expect(loadAutocompleteSuggestions).toHaveBeenCalledTimes(2);
     control.unmount();
+  });
+
+  it("puts one history result before provider phrases and requests five only for !!", async () => {
+    const control = mountSuggestions();
+
+    vi.mocked(requestHistory).mockResolvedValue({
+      available: true,
+      matches: [{ title: "History result", url: "https://example.com/" }],
+    });
+
+    vi.mocked(loadAutocompleteSuggestions).mockResolvedValue([
+      "provider phrase",
+    ]);
+    control.query.value = "example";
+    await vi.advanceTimersByTimeAsync(100);
+    expect(requestHistory).toHaveBeenLastCalledWith(
+      "example",
+      1,
+      expect.any(AbortSignal),
+    );
+
+    expect(control.results.value.map((entry) => entry.kind)).toEqual([
+      "history",
+      "autocomplete",
+    ]);
+    control.query.value = "!! example";
+    await vi.advanceTimersByTimeAsync(100);
+    expect(requestHistory).toHaveBeenLastCalledWith(
+      "example",
+      5,
+      expect.any(AbortSignal),
+    );
+
+    expect(control.results.value.map((entry) => entry.kind)).toEqual([
+      "history",
+    ]);
+    expect(loadAutocompleteSuggestions).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves a manually selected provider phrase when history arrives later", async () => {
+    const control = mountSuggestions();
+    let finishHistory!: (
+      response: Awaited<ReturnType<typeof requestHistory>>,
+    ) => void;
+
+    vi.mocked(requestHistory).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishHistory = resolve;
+        }),
+    );
+
+    vi.mocked(loadAutocompleteSuggestions).mockResolvedValue([
+      "first phrase",
+      "selected phrase",
+    ]);
+    control.query.value = "example";
+    await vi.advanceTimersByTimeAsync(100);
+    control.moveSuggestionSelection(1);
+    finishHistory({
+      available: true,
+      matches: [{ title: "History", url: "https://example.com/" }],
+    });
+    await Promise.resolve();
+    expect(control.selectedIndex.value).toBe(2);
+    expect(control.results.value[control.selectedIndex.value]?.title).toBe(
+      "selected phrase",
+    );
+  });
+
+  it("ignores late history after a query changes, dismissal or unmount", async () => {
+    const control = mountSuggestions();
+    let finishHistory!: (
+      response: Awaited<ReturnType<typeof requestHistory>>,
+    ) => void;
+
+    vi.mocked(requestHistory).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishHistory = resolve;
+        }),
+    );
+    vi.mocked(loadAutocompleteSuggestions).mockResolvedValue([]);
+    control.query.value = "old";
+    await vi.advanceTimersByTimeAsync(100);
+    control.query.value = "current";
+    await vi.advanceTimersByTimeAsync(100);
+    control.dismissSuggestions();
+    finishHistory({
+      available: true,
+      matches: [{ title: "Stale", url: "https://example.com/" }],
+    });
+    await Promise.resolve();
+    expect(control.results.value).toEqual([]);
+    control.unmount();
+    expect(control.results.value).toEqual([]);
   });
 });
