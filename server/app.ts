@@ -7,6 +7,7 @@ import {
   SaveConfigurationSchema,
   tabPagePath,
 } from "../shared/configuration.ts";
+import { FeedSnapshotSchema } from "../shared/feeds.ts";
 import { fetchAutocompleteSuggestions } from "./autocomplete.ts";
 import type { ServerConfig } from "./config.ts";
 import {
@@ -14,6 +15,7 @@ import {
   ConfigurationUnavailableError,
   createConfigurationStore,
 } from "./configuration.ts";
+import { createFeedService } from "./feeds.ts";
 import { loadStaticAssets } from "./static.ts";
 
 const contentSecurityPolicy = [
@@ -47,6 +49,27 @@ export async function createApp(config: ServerConfig) {
       },
     },
   }).withTypeProvider<TypeBoxTypeProvider>();
+
+  const feeds = createFeedService();
+
+  async function synchronizeFeeds() {
+    const current = await configurationStore.load();
+
+    feeds.configureFeeds(current.configuration.feeds ?? []);
+    return current;
+  }
+
+  await synchronizeFeeds();
+
+  const feedSchedule = setInterval(() => {
+    void synchronizeFeeds().catch(() => undefined);
+  }, 30000);
+
+  feedSchedule.unref();
+  app.addHook("onClose", async () => {
+    clearInterval(feedSchedule);
+    await feeds.close();
+  });
 
   app.addHook("onRequest", async (request, reply) => {
     reply.headers({
@@ -91,7 +114,7 @@ export async function createApp(config: ServerConfig) {
   app.get(
     "/api/configuration",
     { schema: { response: { 200: ConfigurationResponseSchema } } },
-    async () => configurationStore.load(),
+    synchronizeFeeds,
   );
 
   app.put(
@@ -102,7 +125,36 @@ export async function createApp(config: ServerConfig) {
         response: { 200: ConfigurationResponseSchema },
       },
     },
-    async (request) => configurationStore.save(request.body),
+    async (request) => {
+      const current = await configurationStore.save(request.body);
+
+      feeds.configureFeeds(current.configuration.feeds ?? []);
+      return current;
+    },
+  );
+
+  app.get(
+    "/api/feeds/:feedId",
+    {
+      schema: {
+        params: Type.Object({
+          feedId: Type.String({ minLength: 1, maxLength: 64 }),
+        }),
+        response: {
+          200: FeedSnapshotSchema,
+          404: Type.Object({ error: Type.String() }),
+        },
+      },
+    },
+    async (request, reply) => {
+      await synchronizeFeeds();
+
+      const snapshot = feeds.getFeedSnapshot(request.params.feedId);
+
+      return (
+        snapshot ?? reply.code(404).send({ error: "Feed is not configured." })
+      );
+    },
   );
 
   let activeAutocompleteRequests = 0;

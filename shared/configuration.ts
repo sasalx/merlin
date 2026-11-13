@@ -1,6 +1,7 @@
 import { type Static, Type } from "typebox";
 import { Value } from "typebox/value";
 
+import { FeedSourceSchema, isValidFeedUrl } from "./feeds.ts";
 import {
   displayNamePattern,
   engineIdPattern,
@@ -85,6 +86,7 @@ export const ConfigurationSchema = Type.Object(
     version: Type.Literal(2),
     title: titleSchema,
     tabs: Type.Array(TabSchema, { minItems: 1, maxItems: 32 }),
+    feeds: Type.Optional(Type.Array(FeedSourceSchema, { maxItems: 32 })),
   },
   { additionalProperties: false },
 );
@@ -136,6 +138,9 @@ export function tabPagePath(name: string): string {
 export function isValidConfiguration(value: unknown): value is Configuration {
   return (
     Value.Check(ConfigurationSchema, value) &&
+    (value.feeds ?? []).every((feed) => isValidFeedUrl(feed.url)) &&
+    new Set((value.feeds ?? []).map((feed) => feed.id)).size ===
+      (value.feeds ?? []).length &&
     new Set(value.tabs.map((tab) => tab.id)).size === value.tabs.length &&
     new Set(value.tabs.map((tab) => tabPagePath(tab.name))).size ===
       value.tabs.length &&

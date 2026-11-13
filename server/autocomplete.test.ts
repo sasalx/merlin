@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   fetchAutocompleteSuggestions,
-  isPublicAutocompleteAddress,
   parseAutocompleteSuggestions,
 } from "./autocomplete.ts";
+import { isPublicAddress } from "./publicHttp.ts";
 
 const mocks = vi.hoisted(() => ({ lookup: vi.fn(), request: vi.fn() }));
 
@@ -93,10 +93,10 @@ describe("Autocomplete providers", () => {
       "3fff::1",
       "invalid",
     ]) {
-      expect(isPublicAutocompleteAddress(address)).toBe(false);
+      expect(isPublicAddress(address)).toBe(false);
     }
-    expect(isPublicAutocompleteAddress("8.8.8.8")).toBe(true);
-    expect(isPublicAutocompleteAddress("2606:4700:4700::1111")).toBe(true);
+    expect(isPublicAddress("8.8.8.8")).toBe(true);
+    expect(isPublicAddress("2606:4700:4700::1111")).toBe(true);
   });
 
   it("pins a validated DNS answer for the actual connection and sends no cookies", async () => {
