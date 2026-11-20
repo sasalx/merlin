@@ -5,6 +5,7 @@ import {
   ArrowUp,
   CornerDownLeft,
   Pencil,
+  Rss,
   Search,
   X,
 } from "@lucide/vue";
@@ -17,6 +18,7 @@ const icons = {
   close: X,
   search: Search,
   enter: CornerDownLeft,
+  rss: Rss,
 } as const;
 
 withDefaults(

@@ -8,7 +8,7 @@ import WidgetHost from "~/components/organisms/WidgetHost.vue";
 
 import { useConfiguration } from "~/composables/useConfiguration";
 import { provideSearchFocusScope } from "~/composables/useSearchFocus";
-import type { SearchWidget } from "~shared/configuration";
+import type { Widget } from "~shared/configuration";
 
 const {
   configuration,
@@ -31,7 +31,7 @@ const {
   getTabPath,
   navigateToTab,
   updateTabLayout,
-  addSearchWidget,
+  addWidget,
   updateWidgetSettings,
   removeWidget,
 } = useConfiguration();
@@ -42,7 +42,7 @@ const DashboardGrid = defineAsyncComponent(
 const WidgetDialog = defineAsyncComponent(
   () => import("~/components/organisms/WidgetDialog.vue"),
 );
-const widgetDialog = ref<{ widget?: SearchWidget }>();
+const widgetDialog = ref<{ widget?: Widget }>();
 const settingsPanelOpen = ref(true);
 
 function openWidgetLibrary(): void {
@@ -50,15 +50,15 @@ function openWidgetLibrary(): void {
   widgetDialog.value = {};
 }
 
-function openWidgetSettings(widget: SearchWidget): void {
+function openWidgetSettings(widget: Widget): void {
   message.value = null;
   widgetDialog.value = { widget };
 }
 
-function applyWidgetSettings(settings: SearchWidget): void {
+function applyWidgetSettings(settings: Widget): void {
   const applied = widgetDialog.value?.widget
     ? updateWidgetSettings(settings)
-    : addSearchWidget(settings);
+    : addWidget(settings);
 
   if (applied) {
     widgetDialog.value = undefined;

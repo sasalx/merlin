@@ -72,11 +72,31 @@ export const SearchWidgetSchema = Type.Object(
 );
 export type SearchWidget = Static<typeof SearchWidgetSchema>;
 
+export const RssWidgetSchema = Type.Object(
+  {
+    id: Type.String({ pattern: identifierPattern }),
+    type: Type.Literal("rss"),
+    layout: WidgetLayoutSchema,
+    title: titleSchema,
+    showTitle: Type.Boolean(),
+    source: Type.Omit(FeedSourceSchema, ["id"]),
+    showSource: Type.Boolean(),
+    showTimestamp: Type.Boolean(),
+    showExcerpt: Type.Boolean(),
+    itemLimit: Type.Integer({ minimum: 1, maximum: 100 }),
+  },
+  { additionalProperties: false },
+);
+
+export type RssWidget = Static<typeof RssWidgetSchema>;
+export const WidgetSchema = Type.Union([SearchWidgetSchema, RssWidgetSchema]);
+export type Widget = SearchWidget | RssWidget;
+
 export const TabSchema = Type.Object(
   {
     id: Type.String({ pattern: identifierPattern }),
     name: titleSchema,
-    widgets: Type.Optional(Type.Array(SearchWidgetSchema, { maxItems: 64 })),
+    widgets: Type.Optional(Type.Array(WidgetSchema, { maxItems: 64 })),
   },
   { additionalProperties: false },
 );
@@ -124,6 +144,26 @@ export function isSearchWidget(value: unknown): value is SearchWidget {
   );
 }
 
+export function isValidWidget(value: unknown): value is Widget {
+  return (
+    isSearchWidget(value) ||
+    (Value.Check(RssWidgetSchema, value) &&
+      isValidFeedUrl(value.source.url) &&
+      isValidGridLayout([{ id: value.id, ...value.layout }]))
+  );
+}
+
+export function getConfiguredFeeds(configuration: Configuration) {
+  return [
+    ...(configuration.feeds ?? []),
+    ...configuration.tabs.flatMap((tab) =>
+      (tab.widgets ?? [])
+        .filter((widget): widget is RssWidget => widget.type === "rss")
+        .map((widget) => ({ id: widget.id, ...widget.source })),
+    ),
+  ];
+}
+
 export function tabPagePath(name: string): string {
   const slug = name
     .normalize("NFKC")
@@ -138,9 +178,10 @@ export function tabPagePath(name: string): string {
 export function isValidConfiguration(value: unknown): value is Configuration {
   return (
     Value.Check(ConfigurationSchema, value) &&
-    (value.feeds ?? []).every((feed) => isValidFeedUrl(feed.url)) &&
-    new Set((value.feeds ?? []).map((feed) => feed.id)).size ===
-      (value.feeds ?? []).length &&
+    getConfiguredFeeds(value).length <= 32 &&
+    getConfiguredFeeds(value).every((feed) => isValidFeedUrl(feed.url)) &&
+    new Set(getConfiguredFeeds(value).map((feed) => feed.id)).size ===
+      getConfiguredFeeds(value).length &&
     new Set(value.tabs.map((tab) => tab.id)).size === value.tabs.length &&
     new Set(value.tabs.map((tab) => tabPagePath(tab.name))).size ===
       value.tabs.length &&
@@ -149,7 +190,7 @@ export function isValidConfiguration(value: unknown): value is Configuration {
     ) &&
     value.tabs.every(
       (tab) =>
-        (tab.widgets ?? []).every(isSearchWidget) &&
+        (tab.widgets ?? []).every(isValidWidget) &&
         isValidGridLayout(
           (tab.widgets ?? []).map((widget) => ({
             id: widget.id,

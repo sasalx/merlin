@@ -175,9 +175,8 @@ describe("Tab configuration", () => {
     ).rejects.toThrow();
     expect((await restarted.load()).revision).toBe(current.revision);
     expect(
-      (await restarted.load()).configuration.tabs[0]?.widgets?.[0]?.bangs?.[1]
-        ?.bang,
-    ).toBe("!yt");
+      (await restarted.load()).configuration.tabs[0]?.widgets?.[0],
+    ).toHaveProperty("bangs.1.bang", "!yt");
   });
 
   it("accepts the required grid gap and rejects overlaps, invalid bounds and identifiers", () => {

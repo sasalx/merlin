@@ -6,6 +6,27 @@ import type { SearchWidget } from "~shared/configuration";
 import { defaultSearchEngines } from "~shared/search";
 
 describe("Widget library customization draft", () => {
+  it("validates RSS customization and keeps its source isolated", () => {
+    const editor = useWidgetDraft();
+
+    editor.selectRssWidget();
+    expect(editor.canApplySettings.value).toBe(false);
+
+    const widget = editor.selectedWidget.value;
+
+    if (widget?.type !== "rss") {
+      throw new Error("Expected an RSS widget.");
+    }
+    widget.source.url = "https://example.com/feed";
+    expect(editor.canApplySettings.value).toBe(true);
+
+    const confirmed = editor.copyWidgetSettings();
+
+    widget.source.url = "file:///tmp/feed";
+    expect(editor.canApplySettings.value).toBe(false);
+    expect(confirmed).toHaveProperty("source.url", "https://example.com/feed");
+  });
+
   it("starts in the library, validates customization and returns an isolated copy", () => {
     const editor = useWidgetDraft();
 
@@ -30,6 +51,10 @@ describe("Widget library customization draft", () => {
     editor.selectSearchWidget();
 
     const widget = editor.copyWidgetSettings()!;
+
+    if (widget.type !== "search") {
+      throw new Error("Expected a search widget.");
+    }
 
     expect(widget.engine).toBe("google");
     expect(widget.engines?.map((engine) => engine.id)).toEqual([
@@ -86,9 +111,14 @@ describe("Widget library customization draft", () => {
     const editor = useWidgetDraft();
 
     editor.selectSearchWidget();
-    editor.selectedWidget.value!.placeholder = "Unsaved";
+    if (editor.selectedWidget.value?.type === "search") {
+      editor.selectedWidget.value.placeholder = "Unsaved";
+    }
     editor.selectedWidget.value = undefined;
     editor.selectSearchWidget();
-    expect(editor.copyWidgetSettings()?.placeholder).toBe("Search the web");
+    expect(editor.copyWidgetSettings()).toHaveProperty(
+      "placeholder",
+      "Search the web",
+    );
   });
 });

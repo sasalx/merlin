@@ -4,6 +4,7 @@ import { Type } from "typebox";
 
 import {
   ConfigurationResponseSchema,
+  getConfiguredFeeds,
   SaveConfigurationSchema,
   tabPagePath,
 } from "../shared/configuration.ts";
@@ -55,7 +56,7 @@ export async function createApp(config: ServerConfig) {
   async function synchronizeFeeds() {
     const current = await configurationStore.load();
 
-    feeds.configureFeeds(current.configuration.feeds ?? []);
+    feeds.configureFeeds(getConfiguredFeeds(current.configuration));
     return current;
   }
 
@@ -128,7 +129,7 @@ export async function createApp(config: ServerConfig) {
     async (request) => {
       const current = await configurationStore.save(request.body);
 
-      feeds.configureFeeds(current.configuration.feeds ?? []);
+      feeds.configureFeeds(getConfiguredFeeds(current.configuration));
       return current;
     },
   );
@@ -196,10 +197,14 @@ export async function createApp(config: ServerConfig) {
       const current = await configurationStore.load();
       const widget = current.configuration.tabs
         .flatMap((tab) => tab.widgets ?? [])
-        .find((entry) => entry.id === request.body.widgetId);
-      const engine = widget?.engines.find(
-        (entry) => entry.id === request.body.engineId,
-      );
+        .find(
+          (entry) =>
+            entry.id === request.body.widgetId && entry.type === "search",
+        );
+      const engine =
+        widget?.type === "search"
+          ? widget.engines.find((entry) => entry.id === request.body.engineId)
+          : undefined;
 
       if (!engine?.suggestionUrlTemplate) {
         return reply

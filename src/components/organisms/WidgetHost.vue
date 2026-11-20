@@ -6,13 +6,13 @@ import BaseIcon from "~/components/atoms/BaseIcon.vue";
 
 import { useWidget } from "~/composables/useWidget";
 import { widgetRegistry } from "~/widgets/registry";
-import type { SearchWidget } from "~shared/configuration";
+import type { Widget } from "~shared/configuration";
 
 const props = withDefaults(
   defineProps<{
     widgetType: string;
     title: string;
-    settings: SearchWidget;
+    settings: Widget;
     preview?: boolean;
     active?: boolean;
     editable?: boolean;

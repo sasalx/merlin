@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { decodeHTMLStrict } from "entities";
 import { XMLParser } from "fast-xml-parser";
 import { SyntaxValidator } from "fast-xml-validator";
 
@@ -58,11 +59,13 @@ function convertOrderedNodes(value: unknown): XmlNode {
 }
 
 function readPlainText(value: unknown, limit: number): string {
-  // Feed markup is discarded, never returned as renderable HTML.
-  return readText(value)
+  const text = readText(value)
     .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, " ")
     .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, " ")
-    .replace(/<[^>]*>/g, " ")
+    .replace(/<[^>]*>/g, " ");
+
+  // Decode display text after stripping markup so escaped tags stay literal.
+  return decodeHTMLStrict(text)
     .replace(/[\p{Cc}\s]+/gu, " ")
     .trim()
     .slice(0, limit);
@@ -86,6 +89,40 @@ function readArticleUrl(value: string, base: URL): string | null {
 
 function readList(value: unknown): unknown[] {
   return value === undefined ? [] : Array.isArray(value) ? value : [value];
+}
+
+function readFeedCount(value: string): number | undefined {
+  const count = Number(value);
+
+  return /^\d+$/.test(value) && Number.isSafeInteger(count) ? count : undefined;
+}
+
+function readArticleMetadata(entry: XmlNode, base: URL, isHnRss: boolean) {
+  // HNRSS places its counts in a labeled footer inside the item description.
+  const footer = isHnRss
+    ? /<p>Points:\s*(\d+)\s*<\/p>\s*<p># Comments:\s*(\d+)\s*<\/p>\s*$/i.exec(
+        readText(entry.description),
+      )
+    : null;
+  const replies = readList(entry.link)
+    .map(readNode)
+    .find((link) => link["@_rel"] === "replies");
+  const points =
+    readFeedCount(readText(entry.points)) ?? readFeedCount(footer?.[1] ?? "");
+  const commentCount =
+    readFeedCount(
+      readText(entry.commentCount ?? entry.total ?? replies?.["@_count"]),
+    ) ?? readFeedCount(footer?.[2] ?? "");
+  const discussionUrl = readArticleUrl(
+    readText(entry.comments) || readText(replies?.["@_href"]),
+    base,
+  );
+
+  return {
+    ...(points === undefined ? {} : { points }),
+    ...(commentCount === undefined ? {} : { commentCount }),
+    ...(discussionUrl ? { discussionUrl } : {}),
+  };
 }
 
 export function parseFeed(
@@ -135,6 +172,7 @@ export function parseFeed(
   }
 
   const entries = readList(atom ? feed.entry : feed.item);
+  const isHnRss = /^hnrss(?:\s|$)/i.test(readText(feed.generator));
   const feedBase = readArticleUrl(
     readText(feed["@_base"]) || sourceUrl.href,
     sourceUrl,
@@ -157,7 +195,7 @@ export function parseFeed(
         )
       : null;
 
-    if (!url || seenUrls.has(url)) {
+    if (!entryBase || !url || seenUrls.has(url)) {
       continue;
     }
     seenUrls.add(url);
@@ -168,6 +206,7 @@ export function parseFeed(
     const timestamp = date ? Date.parse(date) : NaN;
 
     items.push({
+      ...readArticleMetadata(entry, new URL(entryBase), isHnRss),
       id: createHash("sha256").update(url).digest("hex"),
       title: readPlainText(entry.title, 256) || url,
       url,

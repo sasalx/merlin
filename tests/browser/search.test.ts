@@ -19,7 +19,7 @@ describe("Search widget in Firefox", () => {
   async function addSearchWidgetThroughLibrary(): Promise<void> {
     await browser.$("aria/Edit homepage").click();
     await browser.$("button=+ Add widget").click();
-    await browser.$("aria/Available widgets").$("button*=Configure").click();
+    await browser.$("aria/Available widgets").$("button*=Search").click();
     await browser.$('input[id^="widget-title-"]').setValue("Web search");
     await browser.$("dialog").$("button=Add widget").click();
     await browser.$("dialog").waitForExist({ reverse: true });

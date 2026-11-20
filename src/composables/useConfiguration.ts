@@ -1,16 +1,15 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import { loadConfiguration, saveConfiguration } from "~/api/configuration";
-import { createSearchWidget } from "~/widgets/search/settings";
 import {
   type Configuration,
   type ConfigurationResponse,
   type GridLayout,
-  isSearchWidget,
   isValidConfiguration,
   isValidGridLayout,
-  type SearchWidget,
+  isValidWidget,
   tabPagePath,
+  type Widget,
 } from "~shared/configuration";
 
 export function useConfiguration() {
@@ -290,7 +289,7 @@ export function useConfiguration() {
     }
   }
 
-  function addSearchWidget(settings?: SearchWidget): boolean {
+  function addWidget(settings: Widget): boolean {
     const tab = activeTab.value;
 
     if (
@@ -302,7 +301,7 @@ export function useConfiguration() {
       return false;
     }
 
-    if (settings && !isSearchWidget(settings)) {
+    if (!isValidWidget(settings)) {
       return false;
     }
 
@@ -312,7 +311,7 @@ export function useConfiguration() {
       0,
     );
 
-    if (bottom + 2 > 64) {
+    if (bottom + settings.layout.h > 64) {
       message.value =
         "No room below the current cards. Move or remove a card first.";
       return false;
@@ -322,33 +321,48 @@ export function useConfiguration() {
       crypto.getRandomValues(new Uint8Array(16)),
       (byte) => byte.toString(16).padStart(2, "0"),
     ).join("");
-    const widget = settings
-      ? (JSON.parse(JSON.stringify(settings)) as SearchWidget)
-      : createSearchWidget();
+    const widget = JSON.parse(JSON.stringify(settings)) as Widget;
 
-    widget.id = `search-${identifier}`;
-    widget.layout = { x: 0, y: bottom, w: 6, h: 2 };
+    widget.id = `${widget.type}-${identifier}`;
+    widget.layout = { ...widget.layout, x: 0, y: bottom };
+
+    if (
+      widget.type === "rss" &&
+      (draft.value.feeds?.length ?? 0) +
+        draft.value.tabs
+          .flatMap((entry) => entry.widgets ?? [])
+          .filter((entry) => entry.type === "rss").length >=
+        32
+    ) {
+      message.value = "The feed limit has been reached. Remove a feed first.";
+      return false;
+    }
 
     tab.widgets = [...(tab.widgets ?? []), widget];
     return true;
   }
 
-  function updateWidgetSettings(settings: SearchWidget): boolean {
+  function updateWidgetSettings(settings: Widget): boolean {
     const widget = activeTab.value?.widgets?.find(
       (candidate) => candidate.id === settings.id,
     );
 
-    if (!draft.value || busy.value || !widget) {
+    if (
+      !draft.value ||
+      busy.value ||
+      !widget ||
+      widget.type !== settings.type
+    ) {
       return false;
     }
 
     const updated = {
-      ...(JSON.parse(JSON.stringify(settings)) as SearchWidget),
+      ...(JSON.parse(JSON.stringify(settings)) as Widget),
       id: widget.id,
       layout: { ...widget.layout },
     };
 
-    if (!isSearchWidget(updated)) {
+    if (!isValidWidget(updated)) {
       return false;
     }
     Object.assign(widget, updated);
@@ -404,7 +418,7 @@ export function useConfiguration() {
     getTabPath,
     navigateToTab,
     updateTabLayout,
-    addSearchWidget,
+    addWidget,
     updateWidgetSettings,
     removeWidget,
   };

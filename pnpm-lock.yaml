@@ -178,6 +178,9 @@ importers:
       ajv-formats:
         specifier: 3.0.1
         version: 3.0.1
+      entities:
+        specifier: 7.0.1
+        version: 7.0.1
       fast-xml-parser:
         specifier: 5.12.0
         version: 5.12.0

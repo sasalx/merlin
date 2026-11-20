@@ -9,4 +9,5 @@ export type WidgetLoader = () => Promise<WidgetModule>;
 
 export const widgetRegistry: Readonly<Record<string, WidgetLoader>> = {
   search: () => import("~/widgets/search"),
+  rss: () => import("~/widgets/rss"),
 };

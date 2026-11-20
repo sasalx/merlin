@@ -1,4 +1,5 @@
 import { type Static, Type } from "typebox";
+import { Value } from "typebox/value";
 
 import { identifierPattern } from "./regex.ts";
 
@@ -45,6 +46,13 @@ export const FeedSnapshotSchema = Type.Object({
       url: Type.String({ maxLength: 120 }),
       publishedAt: Type.Union([Type.String(), Type.Null()]),
       excerpt: Type.String({ maxLength: 1000 }),
+      points: Type.Optional(
+        Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
+      ),
+      commentCount: Type.Optional(
+        Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
+      ),
+      discussionUrl: Type.Optional(Type.String({ maxLength: 120 })),
     }),
     { maxItems: 100 },
   ),
@@ -54,3 +62,33 @@ export const FeedSnapshotSchema = Type.Object({
 
 export type FeedSnapshot = Static<typeof FeedSnapshotSchema>;
 export type FeedItem = FeedSnapshot["items"][number];
+
+export function isValidFeedSnapshot(value: unknown): value is FeedSnapshot {
+  return (
+    Value.Check(FeedSnapshotSchema, value) &&
+    (value.updatedAt === null ||
+      Number.isFinite(Date.parse(value.updatedAt))) &&
+    value.items.every(
+      (item) =>
+        isValidArticleUrl(item.url) &&
+        (item.discussionUrl === undefined ||
+          isValidArticleUrl(item.discussionUrl)) &&
+        (item.publishedAt === null ||
+          Number.isFinite(Date.parse(item.publishedAt))),
+    )
+  );
+}
+
+function isValidArticleUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+
+    return (
+      ["http:", "https:"].includes(url.protocol) &&
+      !url.username &&
+      !url.password
+    );
+  } catch {
+    return false;
+  }
+}

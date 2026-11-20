@@ -1,6 +1,8 @@
 import type {
   Configuration,
+  RssWidget,
   SearchWidget,
+  Widget,
 } from "../../shared/configuration.ts";
 import { origin } from "./setup.ts";
 
@@ -41,9 +43,7 @@ export function createSearchWidgetFixture(
   };
 }
 
-export function createWidgetConfiguration(
-  widgets: SearchWidget[],
-): Configuration {
+export function createWidgetConfiguration(widgets: Widget[]): Configuration {
   return {
     version: 2,
     title: "Browser test",
@@ -51,5 +51,23 @@ export function createWidgetConfiguration(
       { id: "home", name: "Home", widgets },
       { id: "work", name: "Work" },
     ],
+  };
+}
+
+export function createRssWidgetFixture(
+  settings: Partial<RssWidget> = {},
+): RssWidget {
+  return {
+    id: "rss-fixture",
+    type: "rss",
+    title: "News",
+    showTitle: true,
+    source: { url: "https://news.example/feed", refreshMinutes: 15 },
+    showSource: true,
+    showTimestamp: true,
+    showExcerpt: false,
+    itemLimit: 10,
+    layout: { x: 0, y: 0, w: 6, h: 6 },
+    ...settings,
   };
 }

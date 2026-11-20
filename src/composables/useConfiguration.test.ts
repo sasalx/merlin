@@ -3,6 +3,8 @@ import { createRenderer, nextTick } from "vue";
 
 import { loadConfiguration, saveConfiguration } from "~/api/configuration";
 import { useConfiguration } from "~/composables/useConfiguration";
+import { createRssWidget } from "~/widgets/rss/settings";
+import { createSearchWidget } from "~/widgets/search/settings";
 import type {
   ConfigurationResponse,
   SearchWidget,
@@ -80,14 +82,50 @@ afterEach(() => {
 });
 
 describe("Configuration editing", () => {
+  it("adds RSS settings to the draft and preserves geometry when editing", async () => {
+    editor.startEditingConfiguration();
+
+    const rss = createRssWidget();
+
+    rss.source.url = "https://example.com/feed.xml";
+    expect(editor.addWidget(rss)).toBe(true);
+
+    const widget = editor.activeTab.value!.widgets![0]!;
+
+    expect(widget).toMatchObject({
+      type: "rss",
+      layout: { h: 6 },
+      source: rss.source,
+    });
+    expect(widget.id).toMatch(/^rss-/);
+    expect(editor.canSave.value).toBe(true);
+    expect(
+      editor.updateWidgetSettings({
+        ...rss,
+        id: widget.id,
+        title: "Updated",
+        layout: { x: 4, y: 10, w: 2, h: 2 },
+      }),
+    ).toBe(true);
+    expect(widget.layout).toEqual({ x: 0, y: 0, w: 6, h: 6 });
+    expect(
+      editor.updateWidgetSettings({ ...createSearchWidget(), id: widget.id }),
+    ).toBe(false);
+    editor.cancelConfigurationChanges();
+    expect(editor.activeTab.value?.widgets).toBeUndefined();
+    expect(saveConfiguration).not.toHaveBeenCalled();
+  });
+
   it("adds and removes search cards in the active draft and Cancel discards them", async () => {
-    editor.addSearchWidget();
+    editor.addWidget(createSearchWidget());
     expect(editor.activeTab.value?.widgets).toBeUndefined();
     editor.startEditingConfiguration();
-    editor.addSearchWidget();
-    editor.addSearchWidget();
+    editor.addWidget(createSearchWidget());
+    editor.addWidget(createSearchWidget());
 
-    const widgets = editor.activeTab.value!.widgets!;
+    const widgets = editor.activeTab.value!.widgets!.filter(
+      (widget): widget is SearchWidget => widget.type === "search",
+    );
     const layout = editor.activeTabLayout.value;
 
     expect(widgets).toHaveLength(2);
@@ -97,9 +135,12 @@ describe("Configuration editing", () => {
     widgets[0]!.engine = "duckduckgo";
     editor.activeTabId.value = "work";
     expect(editor.activeTab.value?.widgets).toBeUndefined();
-    editor.addSearchWidget();
+    editor.addWidget(createSearchWidget());
     editor.activeTabId.value = "home";
-    expect(editor.activeTab.value?.widgets?.[0]?.engine).toBe("duckduckgo");
+    expect(editor.activeTab.value?.widgets?.[0]).toHaveProperty(
+      "engine",
+      "duckduckgo",
+    );
     editor.removeWidget(widgets[0]!.id);
     expect(editor.activeTab.value?.widgets).toHaveLength(1);
     expect(editor.activeTabLayout.value).toHaveLength(1);
@@ -110,9 +151,9 @@ describe("Configuration editing", () => {
 
   it("applies modal settings only on confirmation and main Cancel restores the saved state", () => {
     editor.startEditingConfiguration();
-    editor.addSearchWidget();
+    editor.addWidget(createSearchWidget());
 
-    const widget = editor.activeTab.value!.widgets![0]!;
+    const widget = editor.activeTab.value!.widgets![0]! as SearchWidget;
     const dialogSettings = JSON.parse(JSON.stringify(widget)) as typeof widget;
 
     dialogSettings.title = "Changed";
@@ -138,7 +179,7 @@ describe("Configuration editing", () => {
 
   it("adds customized library widgets with fresh IDs and independent settings", () => {
     editor.startEditingConfiguration();
-    editor.addSearchWidget();
+    editor.addWidget(createSearchWidget());
 
     const settings = JSON.parse(
       JSON.stringify(editor.activeTab.value!.widgets![0]!),
@@ -154,7 +195,7 @@ describe("Configuration editing", () => {
         urlTemplate: "https://example.com/search?q={query}",
       },
     ];
-    expect(editor.addSearchWidget(settings)).toBe(true);
+    expect(editor.addWidget(settings)).toBe(true);
     expect(editor.activeTab.value!.widgets![1]).toMatchObject({
       title: "Web",
       engine: "custom",
@@ -163,20 +204,21 @@ describe("Configuration editing", () => {
     });
     expect(editor.activeTab.value!.widgets![1]!.id).not.toBe(settings.id);
     settings.engines[0]!.name = "Updated";
-    expect(editor.activeTab.value!.widgets![1]!.engines?.[0]?.name).toBe(
+    expect(editor.activeTab.value!.widgets![1]).toHaveProperty(
+      "engines.0.name",
       "Custom",
     );
-    expect(editor.addSearchWidget({ ...settings, title: "" })).toBe(false);
+    expect(editor.addWidget({ ...settings, title: "" })).toBe(false);
     expect(editor.activeTab.value!.widgets).toHaveLength(2);
   });
 
   it("refuses to add cards beyond the grid boundary", () => {
     editor.startEditingConfiguration();
-    editor.addSearchWidget();
+    editor.addWidget(createSearchWidget());
     editor.updateTabLayout([
       { id: editor.activeTabLayout.value[0]!.id, x: 0, y: 0, w: 12, h: 64 },
     ]);
-    editor.addSearchWidget();
+    editor.addWidget(createSearchWidget());
     expect(editor.activeTab.value?.widgets).toHaveLength(1);
     expect(editor.message.value).toContain("No room");
     expect(editor.canSave.value).toBe(true);
@@ -184,7 +226,7 @@ describe("Configuration editing", () => {
 
   it("keeps widget geometry previews per tab and Cancel discards them", () => {
     editor.startEditingConfiguration();
-    editor.addSearchWidget();
+    editor.addWidget(createSearchWidget());
 
     const homeId = editor.activeTabLayout.value[0]!.id;
 
@@ -197,7 +239,7 @@ describe("Configuration editing", () => {
     });
     editor.activeTabId.value = "work";
     expect(editor.activeTabLayout.value).toEqual([]);
-    editor.addSearchWidget();
+    editor.addWidget(createSearchWidget());
 
     const workId = editor.activeTabLayout.value[0]!.id;
 

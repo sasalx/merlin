@@ -75,6 +75,71 @@ afterEach(async () => {
 });
 
 describe("Configured feed API", () => {
+  it("registers widget-owned sources on Save, shares their cache and removes them with the widget", async () => {
+    const current = (
+      await app.inject({ url: "/api/configuration", headers })
+    ).json();
+
+    current.configuration.tabs[0].widgets = [
+      {
+        id: "rss-widget",
+        type: "rss",
+        title: "News",
+        showTitle: true,
+        layout: { x: 0, y: 0, w: 6, h: 6 },
+        source: { url: "https://news.example/feed", refreshMinutes: 5 },
+        showSource: true,
+        showTimestamp: true,
+        showExcerpt: false,
+        itemLimit: 10,
+      },
+    ];
+
+    const saved = await app.inject({
+      method: "PUT",
+      url: "/api/configuration",
+      headers,
+      payload: {
+        configuration: current.configuration,
+        revision: current.revision,
+      },
+    });
+    const response = await app.inject({
+      url: "/api/feeds/rss-widget",
+      headers,
+    });
+
+    expect(saved.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      status: "ready",
+      items: [{ title: "Post" }],
+    });
+    expect(fetchPublicResource).toHaveBeenCalledOnce();
+    expect(
+      parseConfiguration(
+        await readFile(join(directory, "data", "config.yaml"), "utf8"),
+      ).tabs[0]?.widgets?.[0],
+    ).toHaveProperty("source.url", "https://news.example/feed");
+    current.configuration.tabs[0].widgets = [];
+    expect(
+      (
+        await app.inject({
+          method: "PUT",
+          url: "/api/configuration",
+          headers,
+          payload: {
+            configuration: current.configuration,
+            revision: saved.json().revision,
+          },
+        })
+      ).statusCode,
+    ).toBe(200);
+
+    expect(
+      (await app.inject({ url: "/api/feeds/rss-widget", headers })).statusCode,
+    ).toBe(404);
+  });
+
   it("discovers manual feed changes on the server schedule without a client request", async () => {
     await writeFile(
       join(directory, "data", "config.yaml"),

@@ -9,6 +9,41 @@ function parseXml(xml: string) {
 }
 
 describe("Feed normalization", () => {
+  it("decodes display entities in feed names, titles and excerpts without touching URLs", () => {
+    const feed = parseXml(`<rss><channel><title>News &amp;mdash; Updates</title>
+      <item><title>I&amp;#x27;ll never buy Framework hardware again</title>
+      <link>/story?term=%26amp%3B&amp;page=1</link>
+      <description><![CDATA[<p>Caf&eacute;&nbsp;&ldquo;news&rdquo; &#x1F680; &NotEqualTilde; &lt;b&gt;</p><script>ignored()</script>]]></description>
+      </item><item><title><![CDATA[&#x110000; &#xD800; &unknown; &copy]]></title><link>/other</link></item>
+    </channel></rss>`);
+
+    expect(feed.title).toBe("News — Updates");
+    expect(feed.items[0]).toMatchObject({
+      title: "I'll never buy Framework hardware again",
+      url: "https://news.example/story?term=%26amp%3B&page=1",
+      excerpt: "Café “news” 🚀 ≂̸ <b>",
+    });
+    expect(feed.items[1]?.title).toBe("� � &unknown; &copy");
+  });
+
+  it("reads HNRSS counts from its description footer and keeps absent counts absent", () => {
+    const { items } = parseXml(`<rss><channel><generator>hnrss test</generator>
+      <item><link>https://kottke.org/article</link><comments>https://news.ycombinator.com/item?id=123</comments>
+      <description><![CDATA[<p>Points: 370</p><p># Comments: 202</p>]]></description></item>
+      <item><link>/second</link><comments>javascript:alert(1)</comments></item>
+      <item><link>/third</link><points>1</points><commentCount>0</commentCount></item>
+    </channel></rss>`);
+
+    expect(items[0]).toMatchObject({
+      points: 370,
+      commentCount: 202,
+      discussionUrl: "https://news.ycombinator.com/item?id=123",
+    });
+    expect(items[1]).not.toHaveProperty("commentCount");
+    expect(items[1]).not.toHaveProperty("discussionUrl");
+    expect(items[2]).toMatchObject({ points: 1, commentCount: 0 });
+  });
+
   it("reads RSS dates, CDATA and escaped HTML as bounded plain text", () => {
     const feed =
       parseXml(`<rss version="2.0"><channel><title>News &amp; updates</title>

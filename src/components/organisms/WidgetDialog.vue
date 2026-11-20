@@ -3,24 +3,26 @@ import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 
 import BaseButton from "~/components/atoms/BaseButton.vue";
 import BaseIcon from "~/components/atoms/BaseIcon.vue";
+import RssWidgetSettings from "~/components/molecules/RssWidgetSettings.vue";
 import SearchWidgetSettings from "~/components/molecules/SearchWidgetSettings.vue";
 import WidgetHost from "~/components/organisms/WidgetHost.vue";
 import { gridCellHeight } from "~/utils/gridLayout";
 
 import { useWidgetDraft } from "~/composables/useWidgetDraft";
-import type { SearchWidget } from "~shared/configuration";
+import type { Widget } from "~shared/configuration";
 
 const props = defineProps<{
-  initialWidget?: SearchWidget | undefined;
+  initialWidget?: Widget | undefined;
   error: string | null;
 }>();
-const emit = defineEmits<{ close: []; confirm: [settings: SearchWidget] }>();
+const emit = defineEmits<{ close: []; confirm: [settings: Widget] }>();
 const dialog = useTemplateRef<HTMLDialogElement>("widgetDialog");
 const validationAttempted = ref(false);
 const {
   selectedWidget,
   canApplySettings,
   selectSearchWidget,
+  selectRssWidget,
   copyWidgetSettings,
 } = useWidgetDraft(props.initialWidget);
 
@@ -110,6 +112,31 @@ onBeforeUnmount(() => dialog.value?.close());
             </span>
           </span>
         </BaseButton>
+        <BaseButton
+          class="widget-library__card"
+          variant="quiet"
+          @click="selectRssWidget"
+        >
+          <span class="widget-library__art" aria-hidden="true">
+            <span class="widget-library__sample">
+              <BaseIcon name="rss" :size="20" />
+              <span>Latest articles</span>
+            </span>
+          </span>
+          <span class="widget-library__details">
+            <span class="widget-library__heading">
+              <strong>RSS</strong>
+              <span class="widget-library__badge">News</span>
+            </span>
+            <span class="widget-library__description">
+              Follow articles from an RSS or Atom feed.
+            </span>
+            <span class="widget-library__action">
+              Configure
+              <BaseIcon name="arrowDown" :size="16" />
+            </span>
+          </span>
+        </BaseButton>
       </div>
     </section>
     <div v-else class="widget-dialog__customization">
@@ -137,14 +164,23 @@ onBeforeUnmount(() => dialog.value?.close());
         @submit.prevent="confirmWidgetSettings"
       >
         <div class="widget-dialog__settings-content">
-          <SearchWidgetSettings v-model:settings="selectedWidget" />
+          <SearchWidgetSettings
+            v-if="selectedWidget.type === 'search'"
+            v-model:settings="selectedWidget"
+          />
+          <RssWidgetSettings v-else v-model:settings="selectedWidget" />
           <p
             v-if="validationAttempted && !canApplySettings"
             class="widget-dialog__error"
             role="status"
           >
-            Check the title, placeholder and URL templates. Engine names and
-            bang shortcuts must be unique.
+            <template v-if="selectedWidget.type === 'search'">
+              Check the title, placeholder and URL templates. Engine names and
+              bang shortcuts must be unique.
+            </template>
+            <template v-else>
+              Check the title, feed URL, refresh interval and article limit.
+            </template>
           </p>
           <p v-if="error" class="widget-dialog__error" role="alert">
             {{ error }}
