@@ -372,7 +372,22 @@ describe("Configuration editing", () => {
     );
     expect(editor.editing.value).toBe(false);
     expect(editor.configuration.value).toEqual(expected.configuration);
-    expect(editor.message.value).toBe("Saved.");
+    expect(editor.savedNotificationVisible.value).toBe(true);
+    expect(editor.message.value).toBeNull();
+  });
+
+  it("keeps editing blocked after the configuration warning is dismissed", async () => {
+    vi.mocked(loadConfiguration).mockResolvedValue({
+      ...original,
+      warning: "Invalid configuration.",
+    });
+    await editor.reloadConfiguration();
+    expect(editor.warningNotificationVisible.value).toBe(true);
+    editor.warningNotificationVisible.value = false;
+    editor.startEditingConfiguration();
+    expect(editor.editing.value).toBe(false);
+    await editor.reloadConfiguration();
+    expect(editor.warningNotificationVisible.value).toBe(true);
   });
 
   it("retains the draft on conflict and requires Cancel before reload", async () => {

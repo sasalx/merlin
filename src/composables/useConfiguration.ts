@@ -31,7 +31,9 @@ export function useConfiguration() {
   );
   const busy = ref(false);
   const message = ref<string | null>(null);
+  const savedNotificationVisible = ref(false);
   const warning = ref<string | null>(null);
+  const warningNotificationVisible = ref(false);
   const canSave = computed(
     () => draft.value !== undefined && isValidConfiguration(draft.value),
   );
@@ -119,6 +121,8 @@ export function useConfiguration() {
     activeRequest = request;
     busy.value = true;
     message.value = null;
+    savedNotificationVisible.value = false;
+    warningNotificationVisible.value = false;
 
     const timeout = setTimeout(() => request.abort(), 5000);
 
@@ -136,9 +140,9 @@ export function useConfiguration() {
       }
       saved.value = result;
       warning.value = result.warning;
+      warningNotificationVisible.value = result.warning !== null;
       if (shouldSave) {
         draft.value = undefined;
-        message.value = "Saved.";
         if (
           !result.configuration.tabs.some((tab) => tab.id === activeTabId.value)
         ) {
@@ -149,6 +153,7 @@ export function useConfiguration() {
           "",
           getTabPath(activeTabId.value) + window.location.search,
         );
+        savedNotificationVisible.value = true;
       } else {
         selectTabFromLocation(result.configuration);
       }
@@ -179,6 +184,7 @@ export function useConfiguration() {
       JSON.stringify(saved.value.configuration),
     ) as Configuration;
     message.value = null;
+    savedNotificationVisible.value = false;
   }
 
   function cancelConfigurationChanges(): void {
@@ -406,7 +412,9 @@ export function useConfiguration() {
     activeTabLayout,
     busy,
     message,
+    savedNotificationVisible,
     warning,
+    warningNotificationVisible,
     canSave,
     startEditingConfiguration,
     cancelConfigurationChanges,

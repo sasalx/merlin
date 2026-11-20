@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { defineAsyncComponent, ref, watch } from "vue";
+import { computed, defineAsyncComponent, ref, watch } from "vue";
 
 import BaseButton from "~/components/atoms/BaseButton.vue";
 import BaseIcon from "~/components/atoms/BaseIcon.vue";
+import BaseNotification from "~/components/molecules/BaseNotification.vue";
 import ConfigurationEditor from "~/components/molecules/ConfigurationEditor.vue";
 import WidgetHost from "~/components/organisms/WidgetHost.vue";
 
@@ -19,7 +20,9 @@ const {
   activeTabLayout,
   busy,
   message,
+  savedNotificationVisible,
   warning,
+  warningNotificationVisible,
   canSave,
   startEditingConfiguration,
   cancelConfigurationChanges,
@@ -44,6 +47,31 @@ const WidgetDialog = defineAsyncComponent(
 );
 const widgetDialog = ref<{ widget?: Widget }>();
 const settingsPanelOpen = ref(true);
+const notification = computed(() => {
+  if (message.value) {
+    return { kind: "message", text: message.value } as const;
+  }
+  if (warning.value && warningNotificationVisible.value) {
+    return { kind: "warning", text: warning.value } as const;
+  }
+  if (savedNotificationVisible.value) {
+    return { kind: "saved", text: "Saved." } as const;
+  }
+  return null;
+});
+
+function dismissConfigurationNotification(): void {
+  switch (notification.value?.kind) {
+    case "saved":
+      savedNotificationVisible.value = false;
+      break;
+    case "warning":
+      warningNotificationVisible.value = false;
+      break;
+    case "message":
+      message.value = null;
+  }
+}
 
 function openWidgetLibrary(): void {
   message.value = null;
@@ -130,6 +158,13 @@ watch([editing, activeTabId], () => {
         </BaseButton>
       </div>
       <BaseButton
+        v-else-if="!busy && !notification && (warning || !configuration)"
+        variant="quiet"
+        @click="reloadConfiguration"
+      >
+        Reload
+      </BaseButton>
+      <BaseButton
         v-else
         variant="quiet"
         class="shell__edit"
@@ -142,21 +177,19 @@ watch([editing, activeTabId], () => {
       </BaseButton>
     </header>
     <main id="main" class="shell__main" tabindex="-1">
-      <div
-        v-if="warning || message"
+      <BaseNotification
+        v-if="notification"
+        :key="notification.kind"
         class="configuration-message"
-        role="status"
+        :message="notification.text"
+        @dismiss="dismissConfigurationNotification"
       >
-        <p>{{ message || warning }}</p>
-        <BaseButton
-          v-if="!editing && (warning || message !== 'Saved.')"
-          variant="quiet"
-          :busy="busy"
-          @click="reloadConfiguration"
-        >
-          Reload
-        </BaseButton>
-      </div>
+        <template v-if="!editing && notification.kind !== 'saved'" #default>
+          <BaseButton variant="quiet" :busy="busy" @click="reloadConfiguration">
+            Reload
+          </BaseButton>
+        </template>
+      </BaseNotification>
       <div class="workspace">
         <DashboardGrid
           v-if="activeTabLayout.length"
@@ -305,17 +338,6 @@ watch([editing, activeTabId], () => {
   z-index: 12;
   width: max-content;
   max-width: calc(100% - var(--spacing-sp8));
-  padding: var(--spacing-sp2) var(--spacing-sp4);
-  border: 1px solid var(--color-border-muted);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--spacing-sp3);
-  color: var(--color-text-muted);
-  font-size: var(--type-small);
-  overflow-wrap: anywhere;
 }
 .empty-page {
   min-height: 1px;

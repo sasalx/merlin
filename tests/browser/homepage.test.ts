@@ -59,7 +59,7 @@ describe("Homepage in Firefox", () => {
     );
     await browser.$("button=Save").click();
     await browser
-      .$("p=Could not save. Your changes are still here. Try again.")
+      .$("button=Could not save. Your changes are still here. Try again.")
       .waitForDisplayed();
     expect(await browser.$("#homepage-title").getValue()).toBe("Retry save");
     expect((await readSavedBrowserConfiguration()).title).toBe("Browser test");
@@ -79,9 +79,11 @@ describe("Homepage in Firefox", () => {
     );
     await browser.refresh();
     await browser
-      .$("p=Configuration unavailable. Try again.")
+      .$("button=Configuration unavailable. Try again.")
       .waitForDisplayed();
     expect(await browser.$("aria/Edit homepage").isEnabled()).toBe(false);
+    await browser.$("button=Configuration unavailable. Try again.").click();
+    expect(await browser.$(".base-notification").isExisting()).toBe(false);
     await failedLoad.restore();
     await browser.$("button=Reload").click();
     await browser.$("aria/Edit homepage").waitForEnabled();
@@ -112,7 +114,7 @@ describe("Homepage in Firefox", () => {
       await browser.$("button=Save").click();
       await browser
         .$(
-          "p=Settings changed elsewhere. Cancel and reload before saving again.",
+          "button=Settings changed elsewhere. Cancel and reload before saving again.",
         )
         .waitForDisplayed();
       expect(await browser.$("#homepage-title").getValue()).toBe("First draft");
@@ -127,5 +129,19 @@ describe("Homepage in Firefox", () => {
       await secondTab.closeWindow();
       await browser.switchToWindow(originalTab);
     }
+  });
+
+  it("pauses the notification countdown on hover and resumes it when the pointer leaves", async () => {
+    await browser.$("aria/Edit homepage").click();
+    await browser.$("button=Save").click();
+
+    const notification = browser.$("button=Saved.");
+
+    await notification.waitForDisplayed();
+    await notification.moveTo();
+    await browser.pause(3100);
+    expect(await notification.isDisplayed()).toBe(true);
+    await browser.$("aria/Edit homepage").moveTo();
+    await notification.waitForExist({ reverse: true });
   });
 });
