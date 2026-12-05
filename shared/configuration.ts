@@ -15,6 +15,7 @@ import {
   SearchBangsSchema,
   SearchEnginesSchema,
 } from "./search.ts";
+import { ThemeSchema } from "./theme.ts";
 
 const titleSchema = Type.String({
   minLength: 1,
@@ -141,6 +142,7 @@ export const ConfigurationSchema = Type.Object(
   {
     version: Type.Literal(2),
     title: titleSchema,
+    theme: Type.Optional(ThemeSchema),
     tabs: Type.Array(TabSchema, { minItems: 1, maxItems: 32 }),
     feeds: Type.Optional(
       Type.Array(FeedSourceSchema, { maxItems: maximumFeedSources }),

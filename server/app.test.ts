@@ -198,6 +198,34 @@ describe("Production HTTP boundary", () => {
     ).toBe(original.revision);
   });
 
+  it("rejects unknown theme colors and values outside the hex format", async () => {
+    const original = (
+      await app.inject({ url: "/api/configuration", headers })
+    ).json();
+
+    for (const theme of [
+      { accent: "#abc" },
+      { text: "rgb(255 255 255)" },
+      { background: "#abcdef\n" },
+      { "unknown-color": "#abcdef" },
+    ]) {
+      const response = await app.inject({
+        method: "PUT",
+        url: "/api/configuration",
+        headers: { ...headers, origin: "http://homepage.test:3000" },
+        payload: {
+          revision: original.revision,
+          configuration: { ...original.configuration, theme },
+        },
+      });
+
+      expect(response.statusCode).toBe(400);
+    }
+    expect(
+      (await app.inject({ url: "/api/configuration", headers })).json(),
+    ).toEqual(original);
+  });
+
   it("serves HTML and hashed assets with appropriate content and cache headers", async () => {
     for (const url of ["/", "/index.html", "/?reload=1"]) {
       const response = await app.inject({ url, headers });

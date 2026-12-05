@@ -20,6 +20,7 @@ export function useConfiguration() {
   const configuration = computed(
     () => draft.value ?? saved.value?.configuration,
   );
+  const savedTheme = computed(() => saved.value?.configuration.theme);
   const editing = computed(() => draft.value !== undefined);
   const activeTabId = ref("home");
   const activeTab = computed(() =>
@@ -417,6 +418,7 @@ export function useConfiguration() {
 
   return {
     configuration,
+    savedTheme,
     draft,
     editing,
     activeTabId,

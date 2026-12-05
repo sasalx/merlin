@@ -242,6 +242,14 @@ export async function createConfigurationStore(dataDir: string) {
         yamlDocument.set("version", 2);
         yamlDocument.set("title", update.configuration.title);
         yamlDocument.set("tabs", tabs);
+        if (update.configuration.theme !== undefined) {
+          yamlDocument.set(
+            "theme",
+            yamlDocument.createNode(update.configuration.theme),
+          );
+        } else {
+          yamlDocument.delete("theme");
+        }
         if (update.configuration.feeds !== undefined) {
           yamlDocument.set(
             "feeds",

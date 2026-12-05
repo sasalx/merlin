@@ -145,7 +145,7 @@ describe("RSS widget in Firefox", () => {
     );
     await browser.$("a=Article 1").waitForDisplayed();
     await browser.$("aria/Edit homepage").click();
-    await browser.$("button=Page / tabs").click();
+    await browser.$("button=Settings").click();
     await browser.$("aria/Edit News").click();
     await browser.$("button=Feeds").click();
     expect(await browser.$('input[id^="rss-url-"]').getValue()).toBe(
@@ -222,7 +222,7 @@ describe("RSS widget in Firefox", () => {
     }
     await resizeBrowserViewport(1440, 900);
     await browser.$("aria/Edit homepage").click();
-    await browser.$("button=Page / tabs").click();
+    await browser.$("button=Settings").click();
     await browser.$("aria/Edit News").click();
     await browser.$("button=Feeds").click();
     await browser.$("aria/Remove feed 4").click();

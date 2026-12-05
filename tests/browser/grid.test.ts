@@ -50,7 +50,7 @@ describe("Dashboard grid in Firefox", () => {
   it("persists real mouse dragging and resizing through Save and reload", async () => {
     await loadGridFixture();
     await browser.$("aria/Edit homepage").click();
-    await browser.$("aria/Close page and tab settings").click();
+    await browser.$("aria/Close homepage settings").click();
 
     const card = browser.$('[gs-id="search-fixture"]');
 
@@ -140,7 +140,7 @@ describe("Dashboard grid in Firefox", () => {
   it("resolves a real drag collision without overlapping saved cards", async () => {
     await loadGridFixture();
     await browser.$("aria/Edit homepage").click();
-    await browser.$("aria/Close page and tab settings").click();
+    await browser.$("aria/Close homepage settings").click();
 
     const firstCard = browser.$('[gs-id="search-fixture"]');
     const secondCard = browser.$('[gs-id="second-search"]');
@@ -179,7 +179,7 @@ describe("Dashboard grid in Firefox", () => {
     const originalConfiguration = await readSavedBrowserConfiguration();
 
     await browser.$("aria/Edit homepage").click();
-    await browser.$("aria/Close page and tab settings").click();
+    await browser.$("aria/Close homepage settings").click();
 
     const card = browser.$('[gs-id="search-fixture"]');
 

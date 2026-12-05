@@ -1,14 +1,12 @@
-@use "sass:color";
-
 $colors: (
   background: #282a36,
   surface: #282a36,
   surface-raised: #44475a,
   text: #f8f8f2,
-  text-muted: color.mix(#f8f8f2, #6272a4, 60%),
+  text-muted: #bcc2d3,
   accent: #bd93f9,
   border: #6272a4,
-  border-muted: color.mix(#6272a4, #282a36, 35%),
+  border-muted: #3c435c,
   danger: #ff5555,
   warning: #f1fa8c,
   focus-ring: #8be9fd,
@@ -44,7 +42,10 @@ $type: (
 }
 
 @mixin emit {
-  @include properties("color", $colors);
+  @each $name, $value in $colors {
+    --default-color-#{$name}: #{$value};
+    --color-#{$name}: var(--default-color-#{$name});
+  }
   @include properties("spacing", $spacing);
   @include properties("type", $type);
   --radius-control: 5px;

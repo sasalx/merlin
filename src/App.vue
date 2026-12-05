@@ -10,9 +10,11 @@ import WidgetHost from "~/components/organisms/WidgetHost.vue";
 import { useConfiguration } from "~/composables/useConfiguration";
 import { provideSearchFocusScope } from "~/composables/useSearchFocus";
 import type { Widget } from "~shared/configuration";
+import { isHexColor, themeColors } from "~shared/theme";
 
 const {
   configuration,
+  savedTheme,
   draft,
   editing,
   activeTabId,
@@ -38,6 +40,19 @@ const {
   updateWidgetSettings,
   removeWidget,
 } = useConfiguration();
+
+const themeStyle = computed(() => {
+  const colors: Record<string, string> = {};
+
+  for (const color of themeColors) {
+    const value = configuration.value?.theme?.[color];
+
+    if (isHexColor(value)) {
+      colors[`--color-${color}`] = value;
+    }
+  }
+  return colors;
+});
 
 const DashboardGrid = defineAsyncComponent(
   () => import("~/components/organisms/DashboardGrid.vue"),
@@ -108,139 +123,155 @@ watch([editing, activeTabId], () => {
   <Teleport to="head">
     <title>{{ configuration?.title || "Merlin" }}</title>
   </Teleport>
-  <a class="skip-link" href="#main">Skip to content</a>
-  <div class="shell" @keydown="handleSearchShortcut">
-    <header class="shell__header">
-      <a
-        class="shell__home"
-        href="/"
-        :aria-label="configuration?.title || 'Merlin'"
-      >
-        <img src="/merlin-logo.svg" width="28" height="28" alt="" />
-      </a>
-      <nav v-if="configuration" class="tab-navigation" aria-label="Tabs">
+  <div class="homepage" :style="themeStyle">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="shell" @keydown="handleSearchShortcut">
+      <header class="shell__header">
         <a
-          v-for="tab in configuration.tabs"
-          :key="tab.id"
-          :href="getTabPath(tab.id)"
-          :aria-current="activeTabId === tab.id ? 'page' : undefined"
-          @click="navigateToTab($event, tab.id)"
+          class="shell__home"
+          href="/"
+          :aria-label="configuration?.title || 'Merlin'"
         >
-          {{ tab.name || "Unnamed tab" }}
+          <img src="/merlin-logo.svg" width="28" height="28" alt="" />
         </a>
-      </nav>
-      <div v-if="editing" class="shell__actions">
-        <BaseButton variant="quiet" :disabled="busy" @click="openWidgetLibrary">
-          + Add widget
-        </BaseButton>
-        <BaseButton
-          variant="quiet"
-          :disabled="busy"
-          :aria-expanded="settingsPanelOpen"
-          aria-controls="page-tab-settings"
-          @click="settingsPanelOpen = !settingsPanelOpen"
-        >
-          Page / tabs
-        </BaseButton>
-        <BaseButton
-          :busy="busy"
-          :disabled="!canSave"
-          @click="saveConfigurationChanges"
-        >
-          Save
-        </BaseButton>
-        <BaseButton
-          variant="quiet"
-          :disabled="busy"
-          @click="cancelConfigurationChanges"
-        >
-          Cancel
-        </BaseButton>
-      </div>
-      <BaseButton
-        v-else-if="!busy && !notification && (warning || !configuration)"
-        variant="quiet"
-        @click="reloadConfiguration"
-      >
-        Reload
-      </BaseButton>
-      <BaseButton
-        v-else
-        variant="quiet"
-        class="shell__edit"
-        aria-label="Edit homepage"
-        title="Edit homepage"
-        :disabled="busy || !configuration || !!warning"
-        @click="startEditingConfiguration"
-      >
-        <BaseIcon name="edit" />
-      </BaseButton>
-    </header>
-    <main id="main" class="shell__main" tabindex="-1">
-      <BaseNotification
-        v-if="notification"
-        :key="notification.kind"
-        class="configuration-message"
-        :message="notification.text"
-        @dismiss="dismissConfigurationNotification"
-      >
-        <template v-if="!editing && notification.kind !== 'saved'" #default>
-          <BaseButton variant="quiet" :busy="busy" @click="reloadConfiguration">
-            Reload
+        <nav v-if="configuration" class="tab-navigation" aria-label="Tabs">
+          <a
+            v-for="tab in configuration.tabs"
+            :key="tab.id"
+            :href="getTabPath(tab.id)"
+            :aria-current="activeTabId === tab.id ? 'page' : undefined"
+            @click="navigateToTab($event, tab.id)"
+          >
+            {{ tab.name || "Unnamed tab" }}
+          </a>
+        </nav>
+        <div v-if="editing" class="shell__actions">
+          <BaseButton
+            variant="quiet"
+            :disabled="busy"
+            @click="openWidgetLibrary"
+          >
+            + Add widget
           </BaseButton>
-        </template>
-      </BaseNotification>
-      <div class="workspace">
-        <DashboardGrid
-          v-if="activeTabLayout.length"
-          :key="activeTabId"
-          :layout="activeTabLayout"
-          :editable="editing && !busy"
-          @change="updateTabLayout"
+          <BaseButton
+            variant="quiet"
+            :disabled="busy"
+            :aria-expanded="settingsPanelOpen"
+            aria-controls="homepage-settings"
+            @click="settingsPanelOpen = !settingsPanelOpen"
+          >
+            Settings
+          </BaseButton>
+          <BaseButton
+            :busy="busy"
+            :disabled="!canSave"
+            @click="saveConfigurationChanges"
+          >
+            Save
+          </BaseButton>
+          <BaseButton
+            variant="quiet"
+            :disabled="busy"
+            @click="cancelConfigurationChanges"
+          >
+            Cancel
+          </BaseButton>
+        </div>
+        <BaseButton
+          v-else-if="!busy && !notification && (warning || !configuration)"
+          variant="quiet"
+          @click="reloadConfiguration"
         >
-          <template #default="{ item }">
-            <template
-              v-for="widget in activeTab?.widgets?.filter(
-                (candidate) => candidate.id === item.id,
-              ) ?? []"
-              :key="widget.id"
+          Reload
+        </BaseButton>
+        <BaseButton
+          v-else
+          variant="quiet"
+          class="shell__edit"
+          aria-label="Edit homepage"
+          title="Edit homepage"
+          :disabled="busy || !configuration || !!warning"
+          @click="startEditingConfiguration"
+        >
+          <BaseIcon name="edit" />
+        </BaseButton>
+      </header>
+      <main id="main" class="shell__main" tabindex="-1">
+        <BaseNotification
+          v-if="notification"
+          :key="notification.kind"
+          class="configuration-message"
+          :message="notification.text"
+          @dismiss="dismissConfigurationNotification"
+        >
+          <template v-if="!editing && notification.kind !== 'saved'" #default>
+            <BaseButton
+              variant="quiet"
+              :busy="busy"
+              @click="reloadConfiguration"
             >
-              <WidgetHost
-                :widget-type="widget.type"
-                :title="widget.title"
-                :settings="widget"
-                :editable="editing && !busy"
-                @edit="openWidgetSettings(widget)"
-                @remove="removeWidget(widget.id)"
-              />
-            </template>
+              Reload
+            </BaseButton>
           </template>
-        </DashboardGrid>
-        <div v-else class="empty-page" />
-        <ConfigurationEditor
-          v-if="draft && settingsPanelOpen"
-          id="page-tab-settings"
-          v-model="draft"
-          :busy="busy"
-          :can-save="canSave"
-          @close="settingsPanelOpen = false"
-          @add="addTab"
-          @remove="removeTab"
-          @move="moveTab"
-        />
-      </div>
-    </main>
-    <WidgetDialog
-      v-if="widgetDialog"
-      :initial-widget="widgetDialog.widget"
-      :error="message"
-      @close="widgetDialog = undefined"
-      @confirm="applyWidgetSettings"
-    />
+        </BaseNotification>
+        <div class="workspace">
+          <DashboardGrid
+            v-if="activeTabLayout.length"
+            :key="activeTabId"
+            :layout="activeTabLayout"
+            :editable="editing && !busy"
+            @change="updateTabLayout"
+          >
+            <template #default="{ item }">
+              <template
+                v-for="widget in activeTab?.widgets?.filter(
+                  (candidate) => candidate.id === item.id,
+                ) ?? []"
+                :key="widget.id"
+              >
+                <WidgetHost
+                  :widget-type="widget.type"
+                  :title="widget.title"
+                  :settings="widget"
+                  :editable="editing && !busy"
+                  @edit="openWidgetSettings(widget)"
+                  @remove="removeWidget(widget.id)"
+                />
+              </template>
+            </template>
+          </DashboardGrid>
+          <div v-else class="empty-page" />
+          <ConfigurationEditor
+            v-if="draft && settingsPanelOpen"
+            id="homepage-settings"
+            v-model="draft"
+            :saved-theme="savedTheme"
+            :busy="busy"
+            :can-save="canSave"
+            @close="settingsPanelOpen = false"
+            @add="addTab"
+            @remove="removeTab"
+            @move="moveTab"
+          />
+        </div>
+      </main>
+      <WidgetDialog
+        v-if="widgetDialog"
+        :initial-widget="widgetDialog.widget"
+        :error="message"
+        @close="widgetDialog = undefined"
+        @confirm="applyWidgetSettings"
+      />
+    </div>
   </div>
 </template>
 
 <style scoped lang="scss">
+.homepage {
+  min-height: 100svh;
+  color: var(--color-text);
+  background: var(--color-background);
+}
 .shell {
   width: 85%;
   min-height: 100svh;

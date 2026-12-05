@@ -1,32 +1,67 @@
 <script setup lang="ts">
+import { ref } from "vue";
+
 import BaseButton from "~/components/atoms/BaseButton.vue";
 import BaseIcon from "~/components/atoms/BaseIcon.vue";
+import ThemeSettings from "~/components/molecules/ThemeSettings.vue";
 
 import type { Configuration } from "~shared/configuration";
+import { isHexColor, type Theme } from "~shared/theme";
 
 const configuration = defineModel<Configuration>({ required: true });
+const panels = ["Page / tabs", "Theme"] as const;
+const activePanel = ref<(typeof panels)[number]>("Page / tabs");
 
-defineProps<{ busy: boolean; canSave: boolean }>();
+defineProps<{
+  busy: boolean;
+  canSave: boolean;
+  savedTheme: Theme | undefined;
+}>();
 defineEmits<{
   close: [];
   add: [];
   remove: [tabId: string];
   move: [tabId: string, direction: -1 | 1];
 }>();
+
+function updateTheme(theme: Theme | undefined): void {
+  if (theme) {
+    configuration.value.theme = theme;
+  } else {
+    delete configuration.value.theme;
+  }
+}
 </script>
 
 <template>
-  <aside class="configuration-editor" aria-label="Page and tab settings">
+  <aside class="configuration-editor" aria-label="Homepage settings">
     <BaseButton
       class="configuration-editor__close"
       variant="quiet"
-      aria-label="Close page and tab settings"
+      aria-label="Close homepage settings"
       @click="$emit('close')"
     >
       <BaseIcon name="close" />
     </BaseButton>
-    <fieldset :disabled="busy">
-      <legend>Page settings</legend>
+    <nav
+      class="configuration-editor__navigation"
+      aria-label="Settings sections"
+    >
+      <BaseButton
+        v-for="panel in panels"
+        :key="panel"
+        variant="quiet"
+        :aria-pressed="activePanel === panel"
+        @click="activePanel = panel"
+      >
+        {{ panel }}
+      </BaseButton>
+    </nav>
+    <fieldset
+      v-if="activePanel === 'Page / tabs'"
+      :disabled="busy"
+      aria-label="Page and tab settings"
+    >
       <p class="configuration-editor__desktop-note">
         Arrange cards on a wider screen.
       </p>
@@ -88,10 +123,22 @@ defineEmits<{
       </ol>
       <p v-if="configuration.tabs.length === 1">Keep at least one tab.</p>
       <p v-if="!canSave" role="status">
-        Use a title and unique tab names of 1–16 characters. Choose another name
-        instead of “api” or “assets”.
+        <template
+          v-if="Object.values(configuration.theme ?? {}).every(isHexColor)"
+        >
+          Use a title and unique tab names of 1–16 characters. Choose another
+          name instead of “api” or “assets”.
+        </template>
+        <template v-else>Check the hex colors in Theme.</template>
       </p>
     </fieldset>
+    <ThemeSettings
+      v-else
+      :theme="configuration.theme"
+      :saved-theme="savedTheme"
+      :busy="busy"
+      @update:theme="updateTheme"
+    />
   </aside>
 </template>
 
@@ -112,21 +159,25 @@ defineEmits<{
   border: 1px solid var(--color-border-muted);
   border-radius: var(--radius-panel);
   background: var(--color-surface);
-  fieldset {
+  &__navigation {
+    display: flex;
+    gap: var(--spacing-sp1);
+    padding-right: 44px;
+    margin-bottom: var(--spacing-sp3);
+    border-bottom: 1px solid var(--color-border-muted);
+    [aria-pressed="true"] {
+      color: var(--color-accent);
+      border-bottom-color: var(--color-accent);
+      border-radius: 0;
+    }
+  }
+  > fieldset {
     display: grid;
     gap: var(--spacing-sp3);
     min-width: 0;
     padding: 0;
     margin: 0;
     border: 0;
-  }
-  legend {
-    width: 100%;
-    margin-bottom: var(--spacing-sp4);
-    padding: 0;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--color-text-muted);
   }
   h2 {
     font-size: var(--type-body);
