@@ -3,48 +3,87 @@ import { computed } from "vue";
 
 import BaseButton from "~/components/atoms/BaseButton.vue";
 
-import { useFeed } from "~/composables/useFeed";
+import { useRssFeeds } from "~/composables/useRssFeeds";
+import { mergeRssArticles } from "~/widgets/rss/articles";
 import type { RssWidget } from "~shared/configuration";
-import type { FeedSnapshot } from "~shared/feeds";
+import type { FeedItem } from "~shared/feeds";
 
 const props = withDefaults(
   defineProps<{ settings: RssWidget; preview?: boolean; editable?: boolean }>(),
   { preview: false, editable: false },
 );
-const { snapshot, error, reloadFeed } = useFeed(
-  () => props.settings.id,
-  () => props.settings.source.url,
+const subscriptions = useRssFeeds(
+  () => (props.preview ? [] : props.settings.sources),
   () => !props.preview && !props.editable,
 );
-const previewSnapshot: FeedSnapshot = {
-  status: "ready",
-  title: "Feed name",
-  updatedAt: null,
-  error: null,
-  items: Array.from({ length: 5 }, (_, index) => ({
-    id: `preview-${index}`,
-    title: index === 0 ? "The latest from your feed" : `Article ${index + 1}`,
-    url: "https://example.com/article",
-    publishedAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
-    excerpt: "Article excerpts appear here when enabled.",
-  })),
-};
-const currentFeed = computed(() =>
-  props.preview ? previewSnapshot : snapshot.value,
-);
-const displayedItems = computed(
-  () => currentFeed.value?.items.slice(0, props.settings.itemLimit) ?? [],
-);
-const sourceLabel = computed(() => {
-  if (currentFeed.value?.title) {
-    return currentFeed.value.title;
-  }
+
+function getFeedLabel(url: string): string {
   try {
-    return new URL(props.settings.source.url).hostname;
+    return new URL(url).hostname;
   } catch {
-    return "Feed";
+    return "";
   }
-});
+}
+
+function createPreviewArticles(
+  sourceId: string,
+  sourceIndex: number,
+): FeedItem[] {
+  return Array.from({ length: 5 }, (_, index) => ({
+    id: `preview-${sourceId}-${index}`,
+    title:
+      index === 0 && sourceIndex === 0
+        ? "The latest from your feed"
+        : `Article ${sourceIndex * 5 + index + 1}`,
+    url: `https://example.com/article-${sourceIndex}-${index}`,
+    publishedAt: new Date(
+      Date.now() - (6 + index + sourceIndex) * 60 * 60 * 1000,
+    ).toISOString(),
+    excerpt: "Article excerpts appear here when enabled.",
+  }));
+}
+
+const feeds = computed(() =>
+  props.settings.sources.map((source, index) => {
+    const feed = subscriptions.value.get(source.id)?.feed;
+    const snapshot = feed?.snapshot.value;
+
+    return {
+      id: source.id,
+      label:
+        source.label ||
+        snapshot?.title ||
+        getFeedLabel(source.url) ||
+        `Feed ${index + 1}`,
+      items: props.preview
+        ? createPreviewArticles(source.id, index)
+        : (snapshot?.items ?? []),
+      itemLimit: source.itemLimit,
+      loading: !snapshot || snapshot.status === "loading",
+      failed: Boolean(
+        feed?.error.value ||
+        snapshot?.status === "stale" ||
+        snapshot?.status === "error",
+      ),
+      retry: feed?.error.value ? feed.reloadFeed : undefined,
+    };
+  }),
+);
+const columns = computed(() =>
+  props.settings.columns.map((column) => {
+    const columnFeeds = feeds.value.filter((feed) =>
+      column.sourceIds.includes(feed.id),
+    );
+
+    return {
+      feeds: columnFeeds,
+      items: mergeRssArticles(columnFeeds, column.itemLimit),
+      loading: columnFeeds.some((feed) => feed.loading && !feed.failed),
+      failedFeeds: columnFeeds.filter((feed) => feed.failed),
+      label: columnFeeds.length === 1 ? columnFeeds[0]?.label : undefined,
+    };
+  }),
+);
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -74,118 +113,159 @@ function formatArticleAge(value: string): string {
 
 <template>
   <div class="rss-widget">
-    <p v-if="settings.showSource" class="rss-widget__source">
-      {{ sourceLabel }}
-    </p>
     <div
-      v-if="!preview && (error || currentFeed?.error)"
-      class="rss-widget__notice"
-      role="status"
+      class="rss-widget__columns"
+      :class="{ 'rss-widget__columns--multiple': columns.length > 1 }"
     >
-      <p>
-        {{
-          displayedItems.length
-            ? "Could not refresh. Showing saved articles."
-            : "Feed is unavailable."
-        }}
-      </p>
-      <BaseButton
-        v-if="error"
-        variant="quiet"
-        :disabled="editable"
-        @click="reloadFeed"
+      <section
+        v-for="(column, index) in columns"
+        :key="index"
+        class="rss-widget__column"
       >
-        Retry
-      </BaseButton>
-    </div>
-    <p
-      v-else-if="!preview && (!currentFeed || currentFeed.status === 'loading')"
-      role="status"
-    >
-      {{ editable ? "Save to load articles." : "Loading articles…" }}
-    </p>
-    <p
-      v-else-if="currentFeed?.status === 'ready' && !displayedItems.length"
-      role="status"
-    >
-      No articles yet.
-    </p>
-    <ol v-if="displayedItems.length" class="rss-widget__articles">
-      <li v-for="item in displayedItems" :key="item.id">
-        <article>
-          <a
-            class="rss-widget__title"
-            :href="preview || editable ? undefined : item.url"
-            :aria-disabled="preview || editable || undefined"
-            rel="noreferrer"
-          >
-            {{ item.title }}
-          </a>
-          <div
-            v-if="
-              (settings.showTimestamp && item.publishedAt) ||
-              item.points !== undefined ||
-              item.commentCount !== undefined ||
-              item.discussionUrl ||
-              settings.showSource
-            "
-            class="rss-widget__metadata"
-          >
-            <time
-              v-if="settings.showTimestamp && item.publishedAt"
-              :datetime="item.publishedAt"
-              :title="formatArticleDate(item.publishedAt)"
-            >
-              {{ formatArticleAge(item.publishedAt) }}
-            </time>
-            <span v-if="item.points !== undefined">
-              {{ item.points }} {{ item.points === 1 ? "point" : "points" }}
-            </span>
-            <component
-              :is="item.discussionUrl && !preview && !editable ? 'a' : 'span'"
-              v-if="item.commentCount !== undefined || item.discussionUrl"
-              :href="preview || editable ? undefined : item.discussionUrl"
-              :rel="
-                item.discussionUrl && !preview && !editable
-                  ? 'noreferrer'
-                  : undefined
-              "
-            >
-              {{
-                item.commentCount === undefined
-                  ? "Discussion"
-                  : `${item.commentCount} ${item.commentCount === 1 ? "comment" : "comments"}`
-              }}
-            </component>
-            <a
-              v-if="settings.showSource"
-              :href="preview || editable ? undefined : item.url"
-              :title="item.url"
-              rel="noreferrer"
-            >
-              {{ getArticleHostname(item.url) }}
-            </a>
-          </div>
-          <p
-            v-if="settings.showExcerpt && item.excerpt"
-            class="rss-widget__excerpt"
-          >
-            {{ item.excerpt }}
+        <p
+          v-if="settings.showSource && column.label"
+          class="rss-widget__source"
+        >
+          {{ column.label }}
+        </p>
+        <div
+          v-for="feed in column.failedFeeds"
+          :key="feed.id"
+          class="rss-widget__notice"
+          role="status"
+        >
+          <p>
+            <strong v-if="!column.label || !settings.showSource">
+              {{ feed.label }}:
+            </strong>
+            {{
+              feed.items.length
+                ? "Could not refresh. Showing saved articles."
+                : "Feed is unavailable."
+            }}
           </p>
-        </article>
-      </li>
-    </ol>
+          <BaseButton
+            v-if="feed.retry"
+            variant="quiet"
+            :disabled="editable"
+            @click="feed.retry"
+          >
+            Retry
+          </BaseButton>
+        </div>
+        <p
+          v-if="!preview && column.loading && !column.items.length"
+          role="status"
+        >
+          {{ editable ? "Save to load articles." : "Loading articles…" }}
+        </p>
+        <p
+          v-else-if="!column.failedFeeds.length && !column.items.length"
+          role="status"
+        >
+          {{
+            column.feeds.length
+              ? "No articles yet."
+              : "Assign a feed to this column."
+          }}
+        </p>
+        <ol v-if="column.items.length" class="rss-widget__articles">
+          <li v-for="item in column.items" :key="item.id">
+            <article>
+              <a
+                class="rss-widget__title"
+                :href="preview || editable ? undefined : item.url"
+                :aria-disabled="preview || editable || undefined"
+                rel="noreferrer"
+              >
+                {{ item.title }}
+              </a>
+              <div
+                v-if="
+                  (settings.showTimestamp && item.publishedAt) ||
+                  item.points !== undefined ||
+                  item.commentCount !== undefined ||
+                  item.discussionUrl ||
+                  settings.showSource
+                "
+                class="rss-widget__metadata"
+              >
+                <time
+                  v-if="settings.showTimestamp && item.publishedAt"
+                  :datetime="item.publishedAt"
+                  :title="formatArticleDate(item.publishedAt)"
+                >
+                  {{ formatArticleAge(item.publishedAt) }}
+                </time>
+                <span v-if="item.points !== undefined">
+                  {{ item.points }} {{ item.points === 1 ? "point" : "points" }}
+                </span>
+                <component
+                  :is="
+                    item.discussionUrl && !preview && !editable ? 'a' : 'span'
+                  "
+                  v-if="item.commentCount !== undefined || item.discussionUrl"
+                  :href="preview || editable ? undefined : item.discussionUrl"
+                  :rel="
+                    item.discussionUrl && !preview && !editable
+                      ? 'noreferrer'
+                      : undefined
+                  "
+                >
+                  {{
+                    item.commentCount === undefined
+                      ? "Discussion"
+                      : `${item.commentCount} ${item.commentCount === 1 ? "comment" : "comments"}`
+                  }}
+                </component>
+                <span v-if="settings.showSource && column.feeds.length > 1">
+                  {{ item.sourceLabel }}
+                </span>
+                <a
+                  v-if="settings.showSource"
+                  :href="preview || editable ? undefined : item.url"
+                  :title="item.url"
+                  rel="noreferrer"
+                >
+                  {{ getArticleHostname(item.url) }}
+                </a>
+              </div>
+              <p
+                v-if="settings.showExcerpt && item.excerpt"
+                class="rss-widget__excerpt"
+              >
+                {{ item.excerpt }}
+              </p>
+            </article>
+          </li>
+        </ol>
+      </section>
+    </div>
   </div>
 </template>
 
 <style scoped lang="scss">
 .rss-widget {
   min-width: 0;
+  container-type: inline-size;
+  &__columns {
+    display: grid;
+    gap: var(--spacing-sp4);
+  }
+  &__column {
+    min-width: 0;
+  }
+  @container (min-width: 28rem) {
+    &__columns--multiple {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
   &__source {
     color: var(--color-accent);
     font-size: var(--type-small);
     margin-bottom: var(--spacing-sp3);
     overflow-wrap: anywhere;
+    font-weight: 400;
   }
   &__notice {
     display: flex;

@@ -57,16 +57,18 @@ export function createWidgetConfiguration(widgets: Widget[]): Configuration {
 export function createRssWidgetFixture(
   settings: Partial<RssWidget> = {},
 ): RssWidget {
+  const id = settings.id ?? "rss-fixture";
+
   return {
-    id: "rss-fixture",
+    id,
     type: "rss",
     title: "News",
     showTitle: true,
-    source: { url: "https://news.example/feed", refreshMinutes: 15 },
+    sources: [{ id, url: "https://news.example/feed", refreshMinutes: 15 }],
+    columns: [{ sourceIds: [id], itemLimit: 10 }],
     showSource: true,
     showTimestamp: true,
     showExcerpt: false,
-    itemLimit: 10,
     layout: { x: 0, y: 0, w: 6, h: 6 },
     ...settings,
   };

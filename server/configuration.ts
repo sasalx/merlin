@@ -224,7 +224,6 @@ export async function createConfigurationStore(dataDir: string) {
 
             if (isMap(existing)) {
               existing.set("name", tab.name);
-              existing.delete("layout");
               if (tab.widgets !== undefined) {
                 existing.set("widgets", yamlDocument.createNode(tab.widgets));
               } else {

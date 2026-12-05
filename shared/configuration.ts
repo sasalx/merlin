@@ -72,23 +72,59 @@ export const SearchWidgetSchema = Type.Object(
 );
 export type SearchWidget = Static<typeof SearchWidgetSchema>;
 
-export const RssWidgetSchema = Type.Object(
+const rssWidgetProperties = {
+  id: Type.String({ pattern: identifierPattern }),
+  type: Type.Literal("rss"),
+  layout: WidgetLayoutSchema,
+  title: titleSchema,
+  showTitle: Type.Boolean(),
+  showSource: Type.Boolean(),
+  showTimestamp: Type.Boolean(),
+  showExcerpt: Type.Boolean(),
+};
+
+export const maximumFeedSources = 32;
+
+const RssSourceSchema = Type.Object(
   {
-    id: Type.String({ pattern: identifierPattern }),
-    type: Type.Literal("rss"),
-    layout: WidgetLayoutSchema,
-    title: titleSchema,
-    showTitle: Type.Boolean(),
-    source: Type.Omit(FeedSourceSchema, ["id"]),
-    showSource: Type.Boolean(),
-    showTimestamp: Type.Boolean(),
-    showExcerpt: Type.Boolean(),
+    ...FeedSourceSchema.properties,
+    label: Type.Optional(
+      Type.String({ minLength: 1, maxLength: 32, pattern: displayNamePattern }),
+    ),
+    itemLimit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })),
+  },
+  { additionalProperties: false },
+);
+
+const RssColumnSchema = Type.Object(
+  {
+    sourceIds: Type.Array(Type.String({ pattern: identifierPattern }), {
+      minItems: 1,
+      maxItems: maximumFeedSources,
+    }),
     itemLimit: Type.Integer({ minimum: 1, maximum: 100 }),
   },
   { additionalProperties: false },
 );
 
+const RssWidgetSchema = Type.Object(
+  {
+    ...rssWidgetProperties,
+    sources: Type.Array(RssSourceSchema, {
+      minItems: 1,
+      maxItems: maximumFeedSources,
+    }),
+    columns: Type.Array(RssColumnSchema, {
+      minItems: 1,
+      maxItems: maximumFeedSources,
+    }),
+  },
+  { additionalProperties: false },
+);
+
 export type RssWidget = Static<typeof RssWidgetSchema>;
+export type RssColumn = Static<typeof RssColumnSchema>;
+export type RssSource = Static<typeof RssSourceSchema>;
 export const WidgetSchema = Type.Union([SearchWidgetSchema, RssWidgetSchema]);
 export type Widget = SearchWidget | RssWidget;
 
@@ -106,7 +142,9 @@ export const ConfigurationSchema = Type.Object(
     version: Type.Literal(2),
     title: titleSchema,
     tabs: Type.Array(TabSchema, { minItems: 1, maxItems: 32 }),
-    feeds: Type.Optional(Type.Array(FeedSourceSchema, { maxItems: 32 })),
+    feeds: Type.Optional(
+      Type.Array(FeedSourceSchema, { maxItems: maximumFeedSources }),
+    ),
   },
   { additionalProperties: false },
 );
@@ -145,11 +183,21 @@ export function isSearchWidget(value: unknown): value is SearchWidget {
 }
 
 export function isValidWidget(value: unknown): value is Widget {
+  if (!Value.Check(RssWidgetSchema, value)) {
+    return isSearchWidget(value);
+  }
+
+  const { sources, columns } = value;
+  const sourceIds = new Set(sources.map((source) => source.id));
+  const assignedIds = columns.flatMap((column) => column.sourceIds);
+
   return (
-    isSearchWidget(value) ||
-    (Value.Check(RssWidgetSchema, value) &&
-      isValidFeedUrl(value.source.url) &&
-      isValidGridLayout([{ id: value.id, ...value.layout }]))
+    sources.every((source) => isValidFeedUrl(source.url)) &&
+    sourceIds.size === sources.length &&
+    assignedIds.length === sourceIds.size &&
+    new Set(assignedIds).size === sourceIds.size &&
+    assignedIds.every((id) => sourceIds.has(id)) &&
+    isValidGridLayout([{ id: value.id, ...value.layout }])
   );
 }
 
@@ -157,9 +205,9 @@ export function getConfiguredFeeds(configuration: Configuration) {
   return [
     ...(configuration.feeds ?? []),
     ...configuration.tabs.flatMap((tab) =>
-      (tab.widgets ?? [])
-        .filter((widget): widget is RssWidget => widget.type === "rss")
-        .map((widget) => ({ id: widget.id, ...widget.source })),
+      (tab.widgets ?? []).flatMap((widget) =>
+        widget.type === "rss" ? widget.sources : [],
+      ),
     ),
   ];
 }
@@ -176,12 +224,16 @@ export function tabPagePath(name: string): string {
 }
 
 export function isValidConfiguration(value: unknown): value is Configuration {
+  if (!Value.Check(ConfigurationSchema, value)) {
+    return false;
+  }
+
+  const feeds = getConfiguredFeeds(value);
+
   return (
-    Value.Check(ConfigurationSchema, value) &&
-    getConfiguredFeeds(value).length <= 32 &&
-    getConfiguredFeeds(value).every((feed) => isValidFeedUrl(feed.url)) &&
-    new Set(getConfiguredFeeds(value).map((feed) => feed.id)).size ===
-      getConfiguredFeeds(value).length &&
+    feeds.length <= maximumFeedSources &&
+    feeds.every((feed) => isValidFeedUrl(feed.url)) &&
+    new Set(feeds.map((feed) => feed.id)).size === feeds.length &&
     new Set(value.tabs.map((tab) => tab.id)).size === value.tabs.length &&
     new Set(value.tabs.map((tab) => tabPagePath(tab.name))).size ===
       value.tabs.length &&

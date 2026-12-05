@@ -87,11 +87,27 @@ describe("Configured feed API", () => {
         title: "News",
         showTitle: true,
         layout: { x: 0, y: 0, w: 6, h: 6 },
-        source: { url: "https://news.example/feed", refreshMinutes: 5 },
+        sources: [
+          {
+            id: "rss-source-first",
+            url: "https://news.example/feed",
+            refreshMinutes: 5,
+          },
+          {
+            id: "rss-source-second",
+            url: "https://news.example/feed",
+            refreshMinutes: 20,
+            label: "Same feed",
+            itemLimit: 5,
+          },
+        ],
         showSource: true,
         showTimestamp: true,
         showExcerpt: false,
-        itemLimit: 10,
+        columns: [
+          { sourceIds: ["rss-source-first"], itemLimit: 10 },
+          { sourceIds: ["rss-source-second"], itemLimit: 10 },
+        ],
       },
     ];
 
@@ -105,7 +121,7 @@ describe("Configured feed API", () => {
       },
     });
     const response = await app.inject({
-      url: "/api/feeds/rss-widget",
+      url: "/api/feeds/rss-source-first",
       headers,
     });
 
@@ -116,10 +132,22 @@ describe("Configured feed API", () => {
     });
     expect(fetchPublicResource).toHaveBeenCalledOnce();
     expect(
+      (
+        await app.inject({ url: "/api/feeds/rss-source-second", headers })
+      ).json(),
+    ).toEqual(response.json());
+    expect(fetchPublicResource).toHaveBeenCalledOnce();
+    expect(
       parseConfiguration(
         await readFile(join(directory, "data", "config.yaml"), "utf8"),
       ).tabs[0]?.widgets?.[0],
-    ).toHaveProperty("source.url", "https://news.example/feed");
+    ).toHaveProperty("sources.1", {
+      id: "rss-source-second",
+      url: "https://news.example/feed",
+      refreshMinutes: 20,
+      label: "Same feed",
+      itemLimit: 5,
+    });
     current.configuration.tabs[0].widgets = [];
     expect(
       (
@@ -136,7 +164,13 @@ describe("Configured feed API", () => {
     ).toBe(200);
 
     expect(
-      (await app.inject({ url: "/api/feeds/rss-widget", headers })).statusCode,
+      (await app.inject({ url: "/api/feeds/rss-source-first", headers }))
+        .statusCode,
+    ).toBe(404);
+
+    expect(
+      (await app.inject({ url: "/api/feeds/rss-source-second", headers }))
+        .statusCode,
     ).toBe(404);
   });
 

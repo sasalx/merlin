@@ -4,10 +4,12 @@ import { loadConfiguration, saveConfiguration } from "~/api/configuration";
 import {
   type Configuration,
   type ConfigurationResponse,
+  getConfiguredFeeds,
   type GridLayout,
   isValidConfiguration,
   isValidGridLayout,
   isValidWidget,
+  maximumFeedSources,
   tabPagePath,
   type Widget,
 } from "~shared/configuration";
@@ -334,11 +336,8 @@ export function useConfiguration() {
 
     if (
       widget.type === "rss" &&
-      (draft.value.feeds?.length ?? 0) +
-        draft.value.tabs
-          .flatMap((entry) => entry.widgets ?? [])
-          .filter((entry) => entry.type === "rss").length >=
-        32
+      getConfiguredFeeds(draft.value).length + widget.sources.length >
+        maximumFeedSources
     ) {
       message.value = "The feed limit has been reached. Remove a feed first.";
       return false;
@@ -349,13 +348,15 @@ export function useConfiguration() {
   }
 
   function updateWidgetSettings(settings: Widget): boolean {
-    const widget = activeTab.value?.widgets?.find(
-      (candidate) => candidate.id === settings.id,
-    );
+    const widgets = activeTab.value?.widgets;
+    const index =
+      widgets?.findIndex((candidate) => candidate.id === settings.id) ?? -1;
+    const widget = widgets?.[index];
 
     if (
       !draft.value ||
       busy.value ||
+      !widgets ||
       !widget ||
       widget.type !== settings.type
     ) {
@@ -371,7 +372,18 @@ export function useConfiguration() {
     if (!isValidWidget(updated)) {
       return false;
     }
-    Object.assign(widget, updated);
+    if (
+      updated.type === "rss" &&
+      widget.type === "rss" &&
+      getConfiguredFeeds(draft.value).length -
+        widget.sources.length +
+        updated.sources.length >
+        maximumFeedSources
+    ) {
+      message.value = "The feed limit has been reached. Remove a feed first.";
+      return false;
+    }
+    widgets[index] = updated;
     return true;
   }
 

@@ -1,4 +1,4 @@
-import { onBeforeUnmount, shallowRef, watch } from "vue";
+import { onScopeDispose, shallowRef, watch } from "vue";
 
 import { loadFeedSnapshot } from "~/api/feeds";
 import type { FeedSnapshot } from "~shared/feeds";
@@ -72,7 +72,7 @@ export function useFeed(
     { immediate: true, flush: "sync" },
   );
 
-  onBeforeUnmount(() => {
+  onScopeDispose(() => {
     disposed = true;
     cancelFeedRequest();
   });

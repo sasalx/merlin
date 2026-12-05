@@ -179,7 +179,8 @@ onBeforeUnmount(() => dialog.value?.close());
               bang shortcuts must be unique.
             </template>
             <template v-else>
-              Check the title, feed URL, refresh interval and article limit.
+              Check the title, feed URLs, refresh intervals and article limits.
+              Assign at least one feed to each column.
             </template>
           </p>
           <p v-if="error" class="widget-dialog__error" role="alert">

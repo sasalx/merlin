@@ -87,7 +87,7 @@ describe("Configuration editing", () => {
 
     const rss = createRssWidget();
 
-    rss.source.url = "https://example.com/feed.xml";
+    rss.sources[0]!.url = "https://example.com/feed.xml";
     expect(editor.addWidget(rss)).toBe(true);
 
     const widget = editor.activeTab.value!.widgets![0]!;
@@ -95,7 +95,7 @@ describe("Configuration editing", () => {
     expect(widget).toMatchObject({
       type: "rss",
       layout: { h: 6 },
-      source: rss.source,
+      sources: rss.sources,
     });
     expect(widget.id).toMatch(/^rss-/);
     expect(editor.canSave.value).toBe(true);
@@ -107,7 +107,12 @@ describe("Configuration editing", () => {
         layout: { x: 4, y: 10, w: 2, h: 2 },
       }),
     ).toBe(true);
-    expect(widget.layout).toEqual({ x: 0, y: 0, w: 6, h: 6 });
+
+    expect(editor.activeTab.value?.widgets?.[0]).toMatchObject({
+      title: "Updated",
+      layout: { x: 0, y: 0, w: 6, h: 6 },
+    });
+
     expect(
       editor.updateWidgetSettings({ ...createSearchWidget(), id: widget.id }),
     ).toBe(false);
@@ -160,17 +165,20 @@ describe("Configuration editing", () => {
     dialogSettings.layout.x = 4;
     expect(widget.title).toBe("Search");
     expect(editor.updateWidgetSettings(dialogSettings)).toBe(true);
-    expect(widget.title).toBe("Changed");
-    expect(widget.layout.x).toBe(0);
+
+    const activeWidget = editor.activeTab.value!.widgets![0]!;
+
+    expect(activeWidget.title).toBe("Changed");
+    expect(activeWidget.layout.x).toBe(0);
     dialogSettings.title = "Later";
-    expect(widget.title).toBe("Changed");
+    expect(activeWidget.title).toBe("Changed");
     expect(
       editor.updateWidgetSettings({
         ...dialogSettings,
         placeholder: "a".repeat(25),
       }),
     ).toBe(false);
-    expect(widget.title).toBe("Changed");
+    expect(activeWidget.title).toBe("Changed");
     editor.cancelConfigurationChanges();
     expect(editor.activeTab.value?.widgets).toBeUndefined();
     expect(saveConfiguration).not.toHaveBeenCalled();

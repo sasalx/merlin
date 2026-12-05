@@ -48,6 +48,227 @@ describe("RSS widget in Firefox", () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it("keeps unlabeled feed URLs readable in wide and narrow assignment rows", async () => {
+    mockFeedTransport();
+
+    const unlabeledUrl = "https://selfh.st/rss/";
+    const longUrl = "https://example.com/feeds/" + "long-feed-name-".repeat(5);
+
+    await loadBrowserConfiguration(
+      createWidgetConfiguration([
+        createRssWidgetFixture({
+          sources: [
+            { id: "unlabeled", url: unlabeledUrl, refreshMinutes: 15 },
+            { id: "long-url", url: longUrl, refreshMinutes: 15 },
+          ],
+          columns: [
+            { sourceIds: ["unlabeled"], itemLimit: 10 },
+            { sourceIds: ["long-url"], itemLimit: 10 },
+          ],
+        }),
+      ]),
+    );
+    await browser.$("aria/Edit homepage").click();
+    await browser.$("aria/Edit News").click();
+    await browser.$("button=Layout").click();
+
+    for (const width of headless ? [1440, 280] : [1440]) {
+      await resizeBrowserViewport(width, 900);
+      await browser.$(`aria/Column for ${unlabeledUrl}`).waitForDisplayed();
+
+      const assignments = Array.from(
+        await browser.$$(".rss-settings__assignment"),
+      );
+
+      expect(assignments).toHaveLength(2);
+      for (const [index, assignment] of assignments.entries()) {
+        const label = assignment.$("span");
+        const dropdown = assignment.$("select");
+        const labelMetrics = await label.execute((element) => ({
+          width: element.clientWidth,
+          height: element.clientHeight,
+          textWidth: element.scrollWidth,
+          lineHeight: Number.parseFloat(getComputedStyle(element).lineHeight),
+        }));
+        const row = await assignment.getSize();
+        const labelPosition = await label.getLocation();
+        const dropdownPosition = await dropdown.getLocation();
+        const dropdownSize = await dropdown.getSize();
+
+        expect(labelMetrics.width).toBeGreaterThanOrEqual(140);
+        expect(labelMetrics.height).toBeLessThanOrEqual(
+          Math.ceil(labelMetrics.lineHeight),
+        );
+        expect(labelMetrics.textWidth > labelMetrics.width).toBe(index === 1);
+        expect(dropdownSize.width).toBeLessThanOrEqual(row.width);
+        if (width === 1440) {
+          expect(dropdownPosition.x).toBeGreaterThanOrEqual(
+            labelPosition.x + labelMetrics.width,
+          );
+        } else {
+          expect(dropdownPosition.y).toBeGreaterThanOrEqual(
+            labelPosition.y + labelMetrics.height,
+          );
+        }
+      }
+    }
+  });
+
+  it("shows one feed alongside three feeds merged newest first", async () => {
+    const feeds = [
+      { label: "First source", day: 1 },
+      { label: "Second source", day: 3 },
+      { label: "Third source", day: 2 },
+    ];
+    const provider = vi
+      .spyOn(feedTransport, "fetchPublicResource")
+      .mockImplementation(async (url) => {
+        const feed = feeds.find(
+          (candidate) => url.hostname === `feed-${candidate.day}.example`,
+        );
+
+        if (!feed) {
+          return feedResponse;
+        }
+        return {
+          url,
+          body: Buffer.from(
+            `<rss><channel><title>${feed.label}</title><item><title>Story ${feed.day}</title><link>${origin}/work?story=${feed.day}</link><pubDate>2026-11-0${feed.day}T12:00:00Z</pubDate></item></channel></rss>`,
+          ),
+        };
+      });
+
+    await loadBrowserConfiguration(
+      createWidgetConfiguration([
+        createRssWidgetFixture({ layout: { x: 0, y: 0, w: 12, h: 6 } }),
+      ]),
+    );
+    await browser.$("a=Article 1").waitForDisplayed();
+    await browser.$("aria/Edit homepage").click();
+    await browser.$("button=Page / tabs").click();
+    await browser.$("aria/Edit News").click();
+    await browser.$("button=Feeds").click();
+    expect(await browser.$('input[id^="rss-url-"]').getValue()).toBe(
+      "https://news.example/feed",
+    );
+    for (const feed of feeds) {
+      await browser.$("button=+ Add feed").click();
+      await browser
+        .$('input[id^="rss-url-"]')
+        .setValue(`https://feed-${feed.day}.example/rss`);
+      await browser.$('input[id^="rss-label-"]').setValue(feed.label);
+    }
+    await browser.$("button=Layout").click();
+    await browser.$("button=+ Add column").click();
+    await browser
+      .$("aria/Column for First source")
+      .selectByVisibleText("Column 2");
+
+    await browser
+      .$("aria/Column for Second source")
+      .selectByVisibleText("Column 2");
+    await browser.$('input[id^="rss-limit-"][id$="-0"]').setValue("1");
+    await browser.$('input[id^="rss-limit-"][id$="-1"]').setValue("3");
+    await browser.$("button=Apply changes").click();
+    expect(provider).toHaveBeenCalledTimes(1);
+    await saveAndReloadHomepage();
+    await browser.$("a=Story 3").waitForDisplayed();
+
+    const columns = await browser.$$(".rss-widget__column");
+    const [left, right] = columns;
+
+    expect(columns).toHaveLength(2);
+    expect(
+      await left!.$$(".rss-widget__title").map((title) => title.getText()),
+    ).toEqual(["Article 1"]);
+
+    expect(
+      await right!.$$(".rss-widget__title").map((title) => title.getText()),
+    ).toEqual(["Story 3", "Story 2", "Story 1"]);
+
+    expect((await right!.getLocation()).x).toBeGreaterThan(
+      (await left!.getLocation()).x,
+    );
+    expect((await right!.getLocation()).y).toBe((await left!.getLocation()).y);
+    expect(
+      (await readSavedBrowserConfiguration()).tabs[0]?.widgets?.[0],
+    ).toMatchObject({
+      id: "rss-fixture",
+      columns: [
+        { sourceIds: ["rss-fixture"], itemLimit: 1 },
+        {
+          sourceIds: expect.arrayContaining([
+            expect.any(String),
+            expect.any(String),
+            expect.any(String),
+          ]),
+          itemLimit: 3,
+        },
+      ],
+    });
+
+    await resizeBrowserViewport(headless ? 420 : 600, 900);
+    // On a viewport narrower than the breakpoint, the card itself is also narrow.
+    if (headless) {
+      await browser
+        .$(".dashboard-stack .rss-widget__column:last-child")
+        .waitForDisplayed();
+
+      const [top, bottom] = await browser.$$(".rss-widget__column");
+
+      expect((await bottom!.getLocation()).y).toBeGreaterThan(
+        (await top!.getLocation()).y,
+      );
+    }
+    await resizeBrowserViewport(1440, 900);
+    await browser.$("aria/Edit homepage").click();
+    await browser.$("button=Page / tabs").click();
+    await browser.$("aria/Edit News").click();
+    await browser.$("button=Feeds").click();
+    await browser.$("aria/Remove feed 4").click();
+    await browser.$("button=Apply changes").click();
+    await saveAndReloadHomepage();
+    await browser.$("a=Story 3").waitForDisplayed();
+    expect(await browser.$("a=Story 2").isExisting()).toBe(false);
+    expect(await browser.$("a=Article 1").isExisting()).toBe(true);
+  });
+
+  it("keeps a healthy source visible when another source fails", async () => {
+    const provider = vi
+      .spyOn(feedTransport, "fetchPublicResource")
+      .mockImplementation(async (url) => {
+        if (url.hostname === "offline.example") {
+          throw new Error("Offline feed");
+        }
+        return feedResponse;
+      });
+
+    await loadBrowserConfiguration(
+      createWidgetConfiguration([
+        createRssWidgetFixture({
+          columns: [{ sourceIds: ["healthy", "offline"], itemLimit: 1 }],
+          sources: [
+            {
+              id: "healthy",
+              url: "https://news.example/feed",
+              refreshMinutes: 15,
+            },
+            {
+              id: "offline",
+              url: "https://offline.example/feed",
+              refreshMinutes: 15,
+            },
+          ],
+        }),
+      ]),
+    );
+    await browser.$("a=Article 1").waitForDisplayed();
+    expect(await browser.$(".rss-widget__notice").getText()).toContain(
+      "offline.example",
+    );
+    expect(provider).toHaveBeenCalledTimes(2);
+  });
+
   function mockFeedTransport() {
     return vi
       .spyOn(feedTransport, "fetchPublicResource")
@@ -109,10 +330,13 @@ describe("RSS widget in Firefox", () => {
     await browser.$("aria/Available widgets").$("button*=RSS").click();
     await browser.$("a=The latest from your feed").waitForDisplayed();
     await browser.$('input[id^="rss-title-"]').setValue("Reading");
+    await browser.$("button=Feeds").click();
     await browser
       .$('input[id^="rss-url-"]')
       .setValue("https://news.example/feed");
+    await browser.$("button=Layout").click();
     await browser.$('input[id^="rss-limit-"]').setValue("3");
+    await browser.$("button=Display").click();
     await browser.$("label*=Show excerpts").click();
     expect(provider).not.toHaveBeenCalled();
     await browser.$("dialog").$("button=Add widget").click();
@@ -150,8 +374,8 @@ describe("RSS widget in Firefox", () => {
     ).toMatchObject({
       type: "rss",
       title: "Reading",
-      source: { url: "https://news.example/feed" },
-      itemLimit: 3,
+      sources: [expect.objectContaining({ url: "https://news.example/feed" })],
+      columns: [expect.objectContaining({ itemLimit: 3 })],
       showExcerpt: true,
     });
     await browser.$("a=Article 1").click();
@@ -184,7 +408,9 @@ describe("RSS widget in Firefox", () => {
     await browser.$("h2=News").waitForDisplayed();
     await browser.$("aria/Edit homepage").click();
     await browser.$("aria/Edit News").click();
+    await browser.$("button=Layout").click();
     await browser.$('input[id^="rss-limit-"]').setValue("2");
+    await browser.$("button=Display").click();
     await browser.$("label*=Show timestamps").click();
     await browser.$("label*=Show source").click();
     await browser.$("dialog").$("button=Apply changes").click();
@@ -298,12 +524,14 @@ describe("RSS widget in Firefox", () => {
     expect(await browser.$(".rss-widget__title").isExisting()).toBe(false);
     await browser.$("aria/Edit homepage").click();
     await browser.$("aria/Edit News").click();
+    await browser.$("button=Feeds").click();
     await browser.$('input[id^="rss-url-"]').setValue("file:///tmp/feed");
     await browser.$("dialog").$("button=Apply changes").click();
     await browser.$("p*=Check the title, feed URL").waitForDisplayed();
     await browser
       .$('input[id^="rss-url-"]')
       .setValue("https://news.example/feed");
+    await browser.$("button=Layout").click();
     await browser.$('input[id^="rss-limit-"]').setValue("0");
     await browser.$("dialog").$("button=Apply changes").click();
     await browser.$("p*=Check the title, feed URL").waitForDisplayed();
@@ -313,7 +541,10 @@ describe("RSS widget in Firefox", () => {
     mockFeedTransport();
     await loadBrowserConfiguration(
       createWidgetConfiguration([
-        createRssWidgetFixture({ itemLimit: 20, showExcerpt: true }),
+        createRssWidgetFixture({
+          columns: [{ sourceIds: ["rss-fixture"], itemLimit: 20 }],
+          showExcerpt: true,
+        }),
       ]),
     );
     await browser.$("a=Article 1").waitForDisplayed();
