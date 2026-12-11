@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { createWidgetConfiguration } from "./fixtures.ts";
 import {
   browser,
   headless,
+  loadBrowserConfiguration,
   origin,
   readSavedBrowserConfiguration,
   resizeBrowserViewport,
@@ -22,7 +24,46 @@ function getHomepageBackground(): Promise<string> {
 }
 
 describe("Global color theme in Firefox", () => {
-  setupBrowserTests();
+  let holdConfiguration: Promise<void> | undefined;
+  let configurationRequests = 0;
+
+  setupBrowserTests({
+    async beforeConfigurationLoad() {
+      configurationRequests++;
+      await holdConfiguration;
+    },
+  });
+
+  it("waits for the saved theme and shares a single configuration request on reload", async () => {
+    const configuration = createWidgetConfiguration([]);
+
+    configuration.theme = { background: "#17213a" };
+    await loadBrowserConfiguration(configuration);
+
+    const previousRequests = configurationRequests;
+    let releaseResponse: (() => void) | undefined;
+
+    holdConfiguration = new Promise<void>((resolve) => {
+      releaseResponse = resolve;
+    });
+    try {
+      await browser.refresh();
+      await browser.waitUntil(() => configurationRequests > previousRequests);
+      await browser.$("#app[data-v-app]").waitForExist();
+      expect(await browser.$(".homepage").isExisting()).toBe(false);
+      expect(
+        await browser
+          .$("html")
+          .execute((root) => getComputedStyle(root).backgroundColor),
+      ).not.toBe("rgb(40, 42, 54)");
+    } finally {
+      holdConfiguration = undefined;
+      releaseResponse?.();
+    }
+    await browser.$("aria/Edit homepage").waitForEnabled();
+    expect(await getHomepageBackground()).toBe("rgb(23, 33, 58)");
+    expect(configurationRequests - previousRequests).toBe(1);
+  });
 
   it("previews valid colors and blocks invalid values until corrected or cancelled", async () => {
     await openThemeSettings();

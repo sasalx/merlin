@@ -27,6 +27,7 @@ export function setupBrowserTests(
   options: {
     firefoxPreferences?: Record<string, string | number | boolean>;
     systemAccess?: boolean;
+    beforeConfigurationLoad?: () => Promise<void>;
   } = {},
 ): void {
   let app: Awaited<ReturnType<typeof createApp>> | undefined;
@@ -41,6 +42,13 @@ export function setupBrowserTests(
       dataDir: directory,
       clientDir: resolve("dist/client"),
     });
+    if (options.beforeConfigurationLoad) {
+      app.addHook("onRequest", async (request) => {
+        if (request.method === "GET" && request.url === "/api/configuration") {
+          await options.beforeConfigurationLoad?.();
+        }
+      });
+    }
     await app.listen({ host: "127.0.0.1", port: 4187 });
 
     const previousSystemAccess = process.env.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS;

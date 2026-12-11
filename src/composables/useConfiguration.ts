@@ -33,6 +33,7 @@ export function useConfiguration() {
     })),
   );
   const busy = ref(false);
+  const initialLoadComplete = ref(false);
   const message = ref<string | null>(null);
   const savedNotificationVisible = ref(false);
   const warning = ref<string | null>(null);
@@ -173,6 +174,7 @@ export function useConfiguration() {
       clearTimeout(timeout);
       if (activeRequest === request) {
         busy.value = false;
+        initialLoadComplete.value = true;
       }
     }
   }
@@ -425,6 +427,7 @@ export function useConfiguration() {
     activeTab,
     activeTabLayout,
     busy,
+    initialLoadComplete,
     message,
     savedNotificationVisible,
     warning,

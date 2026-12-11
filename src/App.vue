@@ -22,6 +22,7 @@ const {
   activeTab,
   activeTabLayout,
   busy,
+  initialLoadComplete,
   message,
   savedNotificationVisible,
   warning,
@@ -123,7 +124,7 @@ watch([editing, activeTabId], () => {
   <Teleport to="head">
     <title>{{ configuration?.title || "Merlin" }}</title>
   </Teleport>
-  <div class="homepage" :style="themeStyle">
+  <div v-if="initialLoadComplete" class="homepage" :style="themeStyle">
     <a class="skip-link" href="#main">Skip to content</a>
     <div class="shell" @keydown="handleSearchShortcut">
       <header class="shell__header">

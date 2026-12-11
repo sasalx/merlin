@@ -12,6 +12,10 @@
   text-rendering: optimizeLegibility;
 }
 
+:root[data-merlin-homepage] {
+  background: Canvas;
+}
+
 *,
 *::before,
 *::after {

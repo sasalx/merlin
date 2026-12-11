@@ -7,23 +7,55 @@ import {
   type SaveConfiguration,
 } from "~shared/configuration";
 
+export type ConfigurationStartupWindow = Window & {
+  merlinInitialConfiguration?: {
+    controller: AbortController;
+    response: Promise<Response>;
+  } | null;
+};
+
 export async function loadConfiguration(
   signal: AbortSignal,
 ): Promise<ConfigurationResponse> {
-  const response = await fetch("/api/configuration", {
-    signal,
-    cache: "no-store",
-    credentials: "omit",
-    redirect: "error",
-  });
+  const startup =
+    typeof window === "undefined"
+      ? undefined
+      : (window as ConfigurationStartupWindow);
+  const initial = startup?.merlinInitialConfiguration;
 
-  if (
-    !response.ok ||
-    !response.headers.get("content-type")?.startsWith("application/json")
-  ) {
-    throw new Error("Configuration request failed.");
+  if (startup) {
+    startup.merlinInitialConfiguration = null;
   }
-  return readResponse(response);
+
+  function cancelInitialRequest(): void {
+    initial?.controller.abort(signal.reason);
+  }
+
+  if (initial) {
+    if (signal.aborted) {
+      cancelInitialRequest();
+    }
+    signal.addEventListener("abort", cancelInitialRequest, { once: true });
+  }
+  try {
+    const response = await (initial?.response ??
+      fetch("/api/configuration", {
+        signal,
+        cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
+      }));
+
+    if (
+      !response.ok ||
+      !response.headers.get("content-type")?.startsWith("application/json")
+    ) {
+      throw new Error("Configuration request failed.");
+    }
+    return await readResponse(response);
+  } finally {
+    signal.removeEventListener("abort", cancelInitialRequest);
+  }
 }
 
 async function readResponse(
