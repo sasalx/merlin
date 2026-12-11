@@ -181,53 +181,57 @@ function validateSearchSubmission(event: SubmitEvent): void {
       :name="parameterName"
       :value="parameterValue"
     />
-    <div
-      class="search-widget__field"
-      :style="{ anchorName: suggestionsAnchor }"
-      :class="{ 'search-widget__field--enter': settings.showButton === false }"
-    >
-      <BaseIcon name="search" class="search-widget__icon" />
-      <input
-        ref="searchInput"
-        v-model="query"
-        type="search"
-        role="combobox"
-        aria-autocomplete="list"
-        :aria-expanded="searchSuggestions.length > 0"
-        :aria-controls="
-          searchSuggestions.length ? suggestionsListId : undefined
-        "
-        :aria-activedescendant="
-          searchSuggestions.length
-            ? `${suggestionsListId}-${selectedSuggestionIndex}`
-            : undefined
-        "
-        :aria-label="`${settings.title} query`"
-        :placeholder="settings.placeholder"
-        :aria-keyshortcuts="settings.focusShortcut ? 's' : undefined"
-        maxlength="120"
-        autocomplete="off"
-        :disabled="editable"
-        @input="searchError = null"
-        @focus="refreshSuggestions"
-        @blur="dismissSuggestions"
-        @compositionstart="composingQuery = true"
-        @compositionend="composingQuery = false"
-        @keydown="handleSuggestionKeydown"
-      />
-      <BaseIcon
-        v-if="settings.showButton === false"
-        name="enter"
-        class="search-widget__enter"
-      />
+    <div class="search-widget__control">
+      <div
+        class="search-widget__field"
+        :style="{ anchorName: suggestionsAnchor }"
+        :class="{
+          'search-widget__field--enter': settings.showButton === false,
+        }"
+      >
+        <BaseIcon name="search" class="search-widget__icon" />
+        <input
+          ref="searchInput"
+          v-model="query"
+          type="search"
+          role="combobox"
+          aria-autocomplete="list"
+          :aria-expanded="searchSuggestions.length > 0"
+          :aria-controls="
+            searchSuggestions.length ? suggestionsListId : undefined
+          "
+          :aria-activedescendant="
+            searchSuggestions.length
+              ? `${suggestionsListId}-${selectedSuggestionIndex}`
+              : undefined
+          "
+          :aria-label="`${settings.title} query`"
+          :placeholder="settings.placeholder"
+          :aria-keyshortcuts="settings.focusShortcut ? 's' : undefined"
+          maxlength="120"
+          autocomplete="off"
+          :disabled="editable"
+          @input="searchError = null"
+          @focus="refreshSuggestions"
+          @blur="dismissSuggestions"
+          @compositionstart="composingQuery = true"
+          @compositionend="composingQuery = false"
+          @keydown="handleSuggestionKeydown"
+        />
+        <BaseIcon
+          v-if="settings.showButton === false"
+          name="enter"
+          class="search-widget__enter"
+        />
+      </div>
+      <BaseButton
+        v-if="settings.showButton !== false"
+        type="submit"
+        :disabled="editable || !query.trim()"
+      >
+        Search
+      </BaseButton>
     </div>
-    <BaseButton
-      v-if="settings.showButton !== false"
-      type="submit"
-      :disabled="editable || !query.trim()"
-    >
-      Search
-    </BaseButton>
     <div
       ref="suggestionsPanel"
       popover="manual"
@@ -277,11 +281,24 @@ function validateSearchSubmission(event: SubmitEvent): void {
 <style scoped lang="scss">
 .search-widget {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
   align-content: center;
-  align-items: center;
   gap: var(--spacing-sp2);
   min-height: 100%;
+  container-type: inline-size;
+  &__control {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--spacing-sp1);
+    padding: var(--spacing-sp1);
+    border: 1px solid var(--color-border-muted);
+    border-radius: var(--radius-control);
+    background: color-mix(in srgb, var(--color-background) 90%, black);
+    &:has(input:focus-visible) {
+      outline: 2px solid var(--color-focus-ring);
+      outline-offset: -1px;
+    }
+  }
   &__suggestions-panel {
     position: fixed;
     position-area: bottom;
@@ -349,12 +366,13 @@ function validateSearchSubmission(event: SubmitEvent): void {
     pointer-events: none;
   }
   &__icon {
+    color: var(--color-accent);
     left: var(--spacing-sp3);
   }
   &__enter {
     right: var(--spacing-sp3);
   }
-  input {
+  input[type="search"] {
     flex: 1;
     width: 0;
     min-width: 0;
@@ -363,24 +381,28 @@ function validateSearchSubmission(event: SubmitEvent): void {
     padding-left: calc(var(--spacing-sp3) * 2 + 18px);
     color: var(--color-text);
     background: transparent;
-    border: 1px solid var(--color-border-muted);
+    border: 0;
     border-radius: var(--radius-control);
     font: inherit;
+    &::placeholder {
+      color: var(--color-text-muted);
+    }
+    &:focus-visible {
+      outline: none;
+    }
   }
-  &__field--enter input {
+  &__field--enter input[type="search"] {
     padding-right: calc(var(--spacing-sp3) * 2 + 18px);
   }
 }
-@media (max-width: 760px) {
-  .search-widget {
+@container (max-width: 14rem) {
+  .search-widget__control {
     grid-template-columns: minmax(0, 1fr);
-    &__field {
-      min-width: 100px;
-    }
-    input {
-      font-size: 1rem;
-      min-width: 100px;
-    }
+  }
+}
+@media (max-width: 760px) {
+  .search-widget input[type="search"] {
+    font-size: 1rem;
   }
 }
 </style>

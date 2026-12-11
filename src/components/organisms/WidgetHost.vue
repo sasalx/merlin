@@ -102,18 +102,20 @@ onErrorCaptured(() => {
     justify-content: space-between;
     min-height: 44px;
     padding-inline: var(--spacing-sp3);
+    border-bottom: 1px solid var(--color-border-muted);
   }
   &__header--overlay {
     position: absolute;
     inset: 0 0 auto;
     z-index: 1;
+    border-bottom: 0;
   }
   h2 {
     min-width: 0;
     overflow-wrap: anywhere;
     font-size: var(--type-body);
-    font-weight: 400;
-    color: var(--color-text-muted);
+    font-weight: 650;
+    color: var(--color-text);
   }
   &__actions {
     margin-left: auto;
@@ -125,6 +127,8 @@ onErrorCaptured(() => {
     min-height: 0;
     overflow: auto;
     padding: var(--spacing-sp3);
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border) var(--color-surface);
   }
 }
 </style>

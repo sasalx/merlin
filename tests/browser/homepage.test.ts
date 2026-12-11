@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  createSearchWidgetFixture,
+  createWidgetConfiguration,
+} from "./fixtures.ts";
+import {
   browser,
+  headless,
+  loadBrowserConfiguration,
   origin,
   readSavedBrowserConfiguration,
+  resizeBrowserViewport,
   saveAndReloadHomepage,
   setupBrowserTests,
 } from "./setup.ts";
@@ -19,6 +26,43 @@ describe("Homepage in Firefox", () => {
     await browser.refresh();
     await browser.$('a[href="/work"][aria-current="page"]').waitForDisplayed();
     expect(await browser.getTitle()).toBe("Browser test");
+  });
+
+  it("keeps the connected tab aligned when switching routes on wide and narrow screens", async () => {
+    const configuration = createWidgetConfiguration([
+      createSearchWidgetFixture(),
+    ]);
+
+    configuration.tabs.push(
+      { id: "projects", name: "Projects" },
+      { id: "reading", name: "Reading archive" },
+    );
+    await loadBrowserConfiguration(configuration);
+
+    const readingTab = browser.$("=Reading archive");
+    const marker = browser.$(".tab-navigation__marker");
+
+    await readingTab.moveTo();
+    expect(
+      await readingTab.execute((tab) => getComputedStyle(tab).backgroundColor),
+    ).toBe("rgba(0, 0, 0, 0)");
+    for (const width of headless ? [1440, 360] : [1440]) {
+      await resizeBrowserViewport(width, 800);
+      await readingTab.click();
+      expect(await browser.getUrl()).toBe(`${origin}/reading-archive`);
+      expect(await readingTab.getAttribute("aria-current")).toBe("page");
+      await browser.waitUntil(async () => {
+        const markerPosition = await marker.getLocation();
+        const tabPosition = await readingTab.getLocation();
+
+        return Math.abs(markerPosition.x - tabPosition.x) <= 1;
+      });
+      await browser.back();
+      expect(await browser.$("=Home").getAttribute("aria-current")).toBe(
+        "page",
+      );
+      await browser.$("aria/Web search query").waitForDisplayed();
+    }
   });
 
   it("discards a page title change when editing is cancelled", async () => {

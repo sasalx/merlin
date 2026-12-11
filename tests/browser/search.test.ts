@@ -164,12 +164,17 @@ describe("Search widget in Firefox", () => {
   });
 
   it("focuses search on page load only when autofocus is enabled", async () => {
-    await loadSearchFixture({ autofocus: true });
-    await browser.waitUntil(() =>
-      browser.$("aria/Web search query").isFocused(),
-    );
+    await loadSearchFixture({ autofocus: true, showButton: false });
+
+    const input = browser.$("aria/Web search query");
+    const bar = browser.$(".search-widget__control");
+
+    await browser.waitUntil(() => input.isFocused());
+    expect((await bar.getCSSProperty("outline-width")).value).toBe("2px");
+    expect((await input.getCSSProperty("outline-style")).value).toBe("none");
     await loadSearchFixture({ autofocus: false });
-    expect(await browser.$("aria/Web search query").isFocused()).toBe(false);
+    expect(await input.isFocused()).toBe(false);
+    expect((await bar.getCSSProperty("outline-style")).value).toBe("none");
   });
 
   it("handles the optional s shortcut without stealing typed input", async () => {

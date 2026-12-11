@@ -258,6 +258,10 @@ function formatArticleAge(value: string): string {
   @container (min-width: 28rem) {
     &__columns--multiple {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      .rss-widget__column:nth-child(even) {
+        padding-inline-start: var(--spacing-sp3);
+        border-inline-start: 1px solid var(--color-border-muted);
+      }
     }
   }
   &__source {
@@ -265,7 +269,7 @@ function formatArticleAge(value: string): string {
     font-size: var(--type-small);
     margin-bottom: var(--spacing-sp3);
     overflow-wrap: anywhere;
-    font-weight: 400;
+    font-weight: 650;
   }
   &__notice {
     display: flex;
@@ -288,7 +292,7 @@ function formatArticleAge(value: string): string {
   }
   article {
     display: grid;
-    gap: var(--spacing-sp2);
+    gap: var(--spacing-sp1);
     overflow-wrap: anywhere;
   }
   a {
@@ -302,6 +306,10 @@ function formatArticleAge(value: string): string {
       color: var(--color-accent);
     }
   }
+  &__title {
+    font-size: var(--type-headline);
+    font-weight: 550;
+  }
   &__metadata {
     display: flex;
     flex-wrap: wrap;
@@ -309,7 +317,8 @@ function formatArticleAge(value: string): string {
     column-gap: var(--spacing-sp3);
     row-gap: var(--spacing-sp1);
     color: var(--color-text-muted);
-    font-size: var(--type-small);
+    font-family: var(--type-family);
+    font-size: var(--type-metadata);
     a {
       color: inherit;
     }

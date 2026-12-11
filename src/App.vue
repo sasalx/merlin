@@ -5,6 +5,7 @@ import BaseButton from "~/components/atoms/BaseButton.vue";
 import BaseIcon from "~/components/atoms/BaseIcon.vue";
 import BaseNotification from "~/components/molecules/BaseNotification.vue";
 import ConfigurationEditor from "~/components/molecules/ConfigurationEditor.vue";
+import TabNavigation from "~/components/molecules/TabNavigation.vue";
 import WidgetHost from "~/components/organisms/WidgetHost.vue";
 
 import { useConfiguration } from "~/composables/useConfiguration";
@@ -33,7 +34,6 @@ const {
   moveTab,
   reloadConfiguration,
   saveConfigurationChanges,
-  getTabPath,
   navigateToTab,
   updateTabLayout,
   addWidget,
@@ -132,19 +132,15 @@ watch([editing, activeTabId], () => {
           href="/"
           :aria-label="configuration?.title || 'Merlin'"
         >
-          <img src="/merlin-logo.svg" width="28" height="28" alt="" />
+          <img src="/merlin-logo.svg" width="32" height="32" alt="" />
+          <span>{{ configuration?.title || "Merlin" }}</span>
         </a>
-        <nav v-if="configuration" class="tab-navigation" aria-label="Tabs">
-          <a
-            v-for="tab in configuration.tabs"
-            :key="tab.id"
-            :href="getTabPath(tab.id)"
-            :aria-current="activeTabId === tab.id ? 'page' : undefined"
-            @click="navigateToTab($event, tab.id)"
-          >
-            {{ tab.name || "Unnamed tab" }}
-          </a>
-        </nav>
+        <TabNavigation
+          v-if="configuration"
+          :tabs="configuration.tabs"
+          :active-tab-id="activeTabId"
+          @navigate="navigateToTab"
+        />
         <div v-if="editing" class="shell__actions">
           <BaseButton
             variant="quiet"
@@ -215,32 +211,32 @@ watch([editing, activeTabId], () => {
           </template>
         </BaseNotification>
         <div class="workspace">
-          <DashboardGrid
-            v-if="activeTabLayout.length"
-            :key="activeTabId"
-            :layout="activeTabLayout"
-            :editable="editing && !busy"
-            @change="updateTabLayout"
-          >
-            <template #default="{ item }">
-              <template
-                v-for="widget in activeTab?.widgets?.filter(
-                  (candidate) => candidate.id === item.id,
-                ) ?? []"
-                :key="widget.id"
-              >
-                <WidgetHost
-                  :widget-type="widget.type"
-                  :title="widget.title"
-                  :settings="widget"
-                  :editable="editing && !busy"
-                  @edit="openWidgetSettings(widget)"
-                  @remove="removeWidget(widget.id)"
-                />
+          <div :key="activeTabId" class="dashboard-page">
+            <DashboardGrid
+              v-if="activeTabLayout.length"
+              :layout="activeTabLayout"
+              :editable="editing && !busy"
+              @change="updateTabLayout"
+            >
+              <template #default="{ item }">
+                <template
+                  v-for="widget in activeTab?.widgets?.filter(
+                    (candidate) => candidate.id === item.id,
+                  ) ?? []"
+                  :key="widget.id"
+                >
+                  <WidgetHost
+                    :widget-type="widget.type"
+                    :title="widget.title"
+                    :settings="widget"
+                    :editable="editing && !busy"
+                    @edit="openWidgetSettings(widget)"
+                    @remove="removeWidget(widget.id)"
+                  />
+                </template>
               </template>
-            </template>
-          </DashboardGrid>
-          <div v-else class="empty-page" />
+            </DashboardGrid>
+          </div>
           <ConfigurationEditor
             v-if="draft && settingsPanelOpen"
             id="homepage-settings"
@@ -271,6 +267,7 @@ watch([editing, activeTabId], () => {
   min-height: 100svh;
   color: var(--color-text);
   background: var(--color-background);
+  font-family: var(--type-sans);
 }
 .shell {
   width: 85%;
@@ -281,8 +278,8 @@ watch([editing, activeTabId], () => {
   &__header {
     display: flex;
     align-items: center;
-    gap: var(--spacing-sp6);
-    min-height: 48px;
+    gap: var(--spacing-sp4);
+    min-height: 64px;
     padding-inline: var(--spacing-sp4);
     border: 1px solid var(--color-border-muted);
     border-radius: var(--radius-control);
@@ -291,12 +288,26 @@ watch([editing, activeTabId], () => {
   &__home {
     display: flex;
     align-items: center;
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    gap: var(--spacing-sp2);
     min-height: 44px;
-    padding-right: var(--spacing-sp4);
-    border-right: 1px solid var(--color-border-muted);
+    min-width: 0;
+    max-width: 42%;
+    color: var(--color-text);
+    font-size: var(--type-brand);
+    font-weight: 650;
+    text-decoration: none;
     img {
       display: block;
+      flex: none;
+      filter: drop-shadow(
+        0 0 8px color-mix(in srgb, var(--color-accent) 50%, transparent)
+      );
+    }
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   }
   &__edit {
@@ -314,35 +325,18 @@ watch([editing, activeTabId], () => {
     padding-block: var(--spacing-sp6);
   }
 }
-.tab-navigation {
-  display: flex;
-  align-self: stretch;
-  flex: 1;
-  gap: var(--spacing-sp6);
+.dashboard-page {
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: thin;
-  a {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-    color: var(--color-text-muted);
-    min-width: 44px;
-    justify-content: center;
-    text-decoration: none;
-    flex-shrink: 0;
-    padding-inline: 0;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-    white-space: nowrap;
-    &:focus-visible {
-      outline-offset: -4px;
-    }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-page {
+    animation: page-enter var(--motion-quick) ease-out;
   }
-  [aria-current="page"] {
-    color: var(--color-text);
-    border-bottom-color: var(--color-accent);
+}
+@keyframes page-enter {
+  from {
+    opacity: 0.65;
+    transform: translateY(var(--spacing-sp1));
   }
 }
 .workspace {
@@ -370,9 +364,6 @@ watch([editing, activeTabId], () => {
   width: max-content;
   max-width: calc(100% - var(--spacing-sp8));
 }
-.empty-page {
-  min-height: 1px;
-}
 @media (max-width: 760px) {
   .shell {
     width: calc(100% - var(--spacing-sp4));
@@ -385,9 +376,6 @@ watch([editing, activeTabId], () => {
   .shell__actions {
     width: 100%;
     border-top: 1px solid var(--color-border-muted);
-  }
-  .tab-navigation {
-    gap: var(--spacing-sp4);
   }
   .configuration-editor {
     top: auto;
