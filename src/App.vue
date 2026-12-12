@@ -10,6 +10,7 @@ import WidgetHost from "~/components/organisms/WidgetHost.vue";
 
 import { useConfiguration } from "~/composables/useConfiguration";
 import { provideSearchFocusScope } from "~/composables/useSearchFocus";
+import { backgroundImagePath } from "~shared/backgrounds";
 import type { Widget } from "~shared/configuration";
 import { isHexColor, themeColors } from "~shared/theme";
 
@@ -63,6 +64,16 @@ const WidgetDialog = defineAsyncComponent(
 );
 const widgetDialog = ref<{ widget?: Widget }>();
 const settingsPanelOpen = ref(true);
+const uploadingBackground = ref(false);
+const tabBackgroundStyle = computed(() => {
+  const backgroundId = activeTab.value?.backgroundId;
+
+  return backgroundId
+    ? {
+        "--tab-background-image": `url("${backgroundImagePath(backgroundId)}")`,
+      }
+    : undefined;
+});
 const notification = computed(() => {
   if (message.value) {
     return { kind: "message", text: message.value } as const;
@@ -124,7 +135,12 @@ watch([editing, activeTabId], () => {
   <Teleport to="head">
     <title>{{ configuration?.title || "Merlin" }}</title>
   </Teleport>
-  <div v-if="initialLoadComplete" class="homepage" :style="themeStyle">
+  <div
+    v-if="initialLoadComplete"
+    class="homepage"
+    :class="{ 'homepage--background': tabBackgroundStyle }"
+    :style="[themeStyle, tabBackgroundStyle]"
+  >
     <a class="skip-link" href="#main">Skip to content</a>
     <div class="shell" @keydown="handleSearchShortcut">
       <header class="shell__header">
@@ -161,7 +177,7 @@ watch([editing, activeTabId], () => {
           </BaseButton>
           <BaseButton
             :busy="busy"
-            :disabled="!canSave"
+            :disabled="!canSave || uploadingBackground"
             @click="saveConfigurationChanges"
           >
             Save
@@ -243,12 +259,14 @@ watch([editing, activeTabId], () => {
             id="homepage-settings"
             v-model="draft"
             :saved-theme="savedTheme"
+            :active-tab-id="activeTabId"
             :busy="busy"
             :can-save="canSave"
             @close="settingsPanelOpen = false"
             @add="addTab"
             @remove="removeTab"
             @move="moveTab"
+            @uploading="uploadingBackground = $event"
           />
         </div>
       </main>
@@ -269,6 +287,19 @@ watch([editing, activeTabId], () => {
   color: var(--color-text);
   background: var(--color-background);
   font-family: var(--type-sans);
+  &--background {
+    --background-wash: color-mix(
+      in srgb,
+      var(--color-background) 40%,
+      transparent
+    );
+    background-image:
+      linear-gradient(var(--background-wash), var(--background-wash)),
+      var(--tab-background-image);
+    background-position: center;
+    background-size: cover;
+    background-attachment: fixed;
+  }
 }
 .shell {
   width: 85%;

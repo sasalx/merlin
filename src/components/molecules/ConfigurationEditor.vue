@@ -1,34 +1,53 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 
 import BaseButton from "~/components/atoms/BaseButton.vue";
 import BaseIcon from "~/components/atoms/BaseIcon.vue";
+import BackgroundSettings from "~/components/molecules/BackgroundSettings.vue";
 import ThemeSettings from "~/components/molecules/ThemeSettings.vue";
 
 import type { Configuration } from "~shared/configuration";
 import { isHexColor, type Theme } from "~shared/theme";
 
 const configuration = defineModel<Configuration>({ required: true });
-const panels = ["Page / tabs", "Theme"] as const;
+const panels = ["Page / tabs", "Theme", "Background"] as const;
 const activePanel = ref<(typeof panels)[number]>("Page / tabs");
 
-defineProps<{
+const props = defineProps<{
   busy: boolean;
   canSave: boolean;
   savedTheme: Theme | undefined;
+  activeTabId: string;
 }>();
+
 defineEmits<{
   close: [];
   add: [];
   remove: [tabId: string];
   move: [tabId: string, direction: -1 | 1];
+  uploading: [isUploading: boolean];
 }>();
+
+const activeTab = computed(() =>
+  configuration.value.tabs.find((tab) => tab.id === props.activeTabId),
+);
 
 function updateTheme(theme: Theme | undefined): void {
   if (theme) {
     configuration.value.theme = theme;
   } else {
     delete configuration.value.theme;
+  }
+}
+
+function updateTabBackground(backgroundId: string | undefined): void {
+  if (!activeTab.value) {
+    return;
+  }
+  if (backgroundId) {
+    activeTab.value.backgroundId = backgroundId;
+  } else {
+    delete activeTab.value.backgroundId;
   }
 }
 </script>
@@ -133,11 +152,20 @@ function updateTheme(theme: Theme | undefined): void {
       </p>
     </fieldset>
     <ThemeSettings
-      v-else
+      v-else-if="activePanel === 'Theme'"
       :theme="configuration.theme"
       :saved-theme="savedTheme"
       :busy="busy"
       @update:theme="updateTheme"
+    />
+    <BackgroundSettings
+      v-else-if="activeTab"
+      :key="activeTab.id"
+      :tabs="configuration.tabs"
+      :active-tab="activeTab"
+      :busy="busy"
+      @change="updateTabBackground"
+      @uploading="$emit('uploading', $event)"
     />
   </aside>
 </template>
@@ -161,6 +189,7 @@ function updateTheme(theme: Theme | undefined): void {
   background: var(--color-surface);
   &__navigation {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--spacing-sp1);
     padding-right: 44px;
     margin-bottom: var(--spacing-sp3);

@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createApp } from "./app.ts";
@@ -82,6 +83,108 @@ describe("Production HTTP boundary", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.headers["content-type"]).toContain("application/json");
     expect(response.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+
+  it("serves a stored background as WebP and refuses links outside background storage", async () => {
+    const id = "1".repeat(32);
+    const symlinkId = "2".repeat(32);
+    const backgrounds = join(directory, "data", "backgrounds");
+    const image = Buffer.from(
+      "UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AA/v89WAAAAA==",
+      "base64",
+    );
+
+    await writeFile(join(backgrounds, `${id}.webp`), image);
+    await symlink(
+      join(directory, "data", "private.yaml"),
+      join(backgrounds, `${symlinkId}.webp`),
+    );
+
+    const response = await app.inject({
+      url: `/api/backgrounds/${id}`,
+      headers,
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["content-type"]).toBe("image/webp");
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+    expect(response.rawPayload).toEqual(image);
+    expect(
+      (await app.inject({ url: `/api/backgrounds/${symlinkId}`, headers }))
+        .statusCode,
+    ).toBe(404);
+
+    expect(
+      (
+        await app.inject({
+          url: "/api/backgrounds/%2e%2e%2fprivate.yaml",
+          headers,
+        })
+      ).statusCode,
+    ).toBe(400);
+  });
+
+  it("decodes backgrounds before serving them and rejects invalid uploads", async () => {
+    const png = await sharp({
+      create: { width: 16, height: 10, channels: 3, background: "#28536b" },
+    })
+      .png()
+      .toBuffer();
+    const oversizedDimensions = await sharp({
+      create: { width: 4097, height: 1, channels: 3, background: "#28536b" },
+    })
+      .png()
+      .toBuffer();
+    const uploadHeaders = {
+      ...headers,
+      origin: "http://homepage.test:3000",
+      "content-type": "image/png",
+    };
+    const original = await app.inject({ url: "/api/configuration", headers });
+
+    for (const [payload, type, status] of [
+      [Buffer.from("<svg/>"), "image/png", 415],
+      [png, "image/jpeg", 415],
+      [png.subarray(0, 25), "image/png", 422],
+      [oversizedDimensions, "image/png", 422],
+      [Buffer.alloc(8 * 1024 * 1024 + 1), "image/png", 413],
+    ] as const) {
+      expect(
+        (
+          await app.inject({
+            method: "POST",
+            url: "/api/backgrounds",
+            headers: { ...uploadHeaders, "content-type": type },
+            payload,
+          })
+        ).statusCode,
+      ).toBe(status);
+    }
+
+    const upload = await app.inject({
+      method: "POST",
+      url: "/api/backgrounds",
+      headers: uploadHeaders,
+      payload: png,
+    });
+
+    expect(upload.statusCode).toBe(201);
+
+    const image = await app.inject({
+      url: `/api/backgrounds/${upload.json().id}`,
+      headers,
+    });
+
+    expect(image.headers["content-type"]).toBe("image/webp");
+    expect(await sharp(image.rawPayload).metadata()).toMatchObject({
+      format: "webp",
+      width: 16,
+      height: 10,
+    });
+
+    expect(
+      (await app.inject({ url: "/api/configuration", headers })).json(),
+    ).toEqual(original.json());
   });
 
   it("serves validated configuration and observes manual edits without restarting", async () => {

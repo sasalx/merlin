@@ -91,6 +91,11 @@ export async function saveConfiguration(
       "Settings changed elsewhere. Cancel and reload before saving again.",
     );
   }
+  if (response.status === 422) {
+    throw new Error(
+      "A background is unavailable. Upload it again or remove it.",
+    );
+  }
   if (
     !response.ok ||
     !response.headers.get("content-type")?.startsWith("application/json")

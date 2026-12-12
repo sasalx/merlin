@@ -98,6 +98,8 @@ describe("Global color theme in Firefox", () => {
 
     expect(await picker.getValue()).toBe("#282a36");
     await browser.keys("Tab");
+    expect(await browser.$("button=Background").isFocused()).toBe(true);
+    await browser.keys("Tab");
     expect(await browser.$("#theme-preset").isFocused()).toBe(true);
     await browser.keys("Tab");
     expect(await picker.isFocused()).toBe(true);

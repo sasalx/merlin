@@ -1,6 +1,7 @@
 import { type Static, Type } from "typebox";
 import { Value } from "typebox/value";
 
+import { BackgroundIdSchema } from "./backgrounds.ts";
 import { FeedSourceSchema, isValidFeedUrl } from "./feeds.ts";
 import {
   displayNamePattern,
@@ -133,6 +134,7 @@ export const TabSchema = Type.Object(
   {
     id: Type.String({ pattern: identifierPattern }),
     name: titleSchema,
+    backgroundId: Type.Optional(BackgroundIdSchema),
     widgets: Type.Optional(Type.Array(WidgetSchema, { maxItems: 64 })),
   },
   { additionalProperties: false },

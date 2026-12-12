@@ -10,6 +10,7 @@ import {
   isValidConfiguration,
   type SaveConfiguration,
 } from "../shared/configuration.ts";
+import { createBackgroundStore } from "./backgroundStore.ts";
 
 const maximumBytes = 16 * 1024;
 const defaultConfiguration: Configuration = {
@@ -80,6 +81,7 @@ export async function createConfigurationStore(dataDir: string) {
   await mkdir(dataDir, { recursive: true, mode: 0o700 });
 
   const filePath = join(dataDir, "config.yaml");
+  const backgrounds = await createBackgroundStore(dataDir);
 
   try {
     await writeFile(
@@ -173,6 +175,22 @@ export async function createConfigurationStore(dataDir: string) {
   }
 
   return {
+    backgrounds,
+    removeExpiredBackgrounds(): Promise<void> {
+      return serialize(async () => {
+        let configuration: Configuration;
+
+        try {
+          configuration = parseConfiguration(await readSource());
+        } catch {
+          return;
+        }
+        await backgrounds.removeExpiredBackgrounds(
+          configuration,
+          lastValid.configuration,
+        );
+      });
+    },
     load(): Promise<ConfigurationResponse> {
       return serialize(async () => {
         try {
@@ -207,6 +225,7 @@ export async function createConfigurationStore(dataDir: string) {
         if (revisionOf(source) !== update.revision) {
           throw new ConfigurationConflictError();
         }
+        await backgrounds.validateBackgroundReferences(update.configuration);
 
         // Modify the YAML document so existing comments survive. Reuse tab nodes
         // by ID so their comments follow them when tabs are renamed/reordered.
@@ -224,6 +243,11 @@ export async function createConfigurationStore(dataDir: string) {
 
             if (isMap(existing)) {
               existing.set("name", tab.name);
+              if (tab.backgroundId !== undefined) {
+                existing.set("backgroundId", tab.backgroundId);
+              } else {
+                existing.delete("backgroundId");
+              }
               if (tab.widgets !== undefined) {
                 existing.set("widgets", yamlDocument.createNode(tab.widgets));
               } else {
