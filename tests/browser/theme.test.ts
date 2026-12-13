@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { createWidgetConfiguration } from "./fixtures.ts";
+import {
+  createSearchWidgetFixture,
+  createWidgetConfiguration,
+} from "./fixtures.ts";
 import {
   browser,
   headless,
@@ -23,6 +26,12 @@ function getHomepageBackground(): Promise<string> {
     .execute((homepage) => getComputedStyle(homepage).backgroundColor);
 }
 
+function getCardBackground(
+  card: ReturnType<typeof browser.$>,
+): Promise<string> {
+  return card.execute((element) => getComputedStyle(element).backgroundColor);
+}
+
 describe("Global color theme in Firefox", () => {
   let holdConfiguration: Promise<void> | undefined;
   let configurationRequests = 0;
@@ -32,6 +41,94 @@ describe("Global color theme in Firefox", () => {
       configurationRequests++;
       await holdConfiguration;
     },
+  });
+
+  it("previews and saves global widget transparency and individual overrides", async () => {
+    await loadBrowserConfiguration(
+      createWidgetConfiguration([
+        createSearchWidgetFixture(),
+        createSearchWidgetFixture({
+          id: "second-search",
+          title: "Second search",
+          layout: { x: 6, y: 0, w: 6, h: 4 },
+        }),
+      ]),
+    );
+
+    const firstCard = browser.$('[gs-id="search-fixture"] .widget-host');
+    const secondCard = browser.$('[gs-id="second-search"] .widget-host');
+
+    await firstCard.waitForDisplayed();
+
+    const solidBackground = await getCardBackground(firstCard);
+
+    await openThemeSettings();
+
+    const globalSlider = browser.$('aside input[type="range"]');
+
+    await globalSlider.click();
+    await browser.keys("End");
+
+    const transparentBackground = await getCardBackground(firstCard);
+
+    expect(transparentBackground).not.toBe(solidBackground);
+    expect(await getCardBackground(secondCard)).toBe(transparentBackground);
+
+    expect((await firstCard.getCSSProperty("opacity")).value).toBe(1);
+
+    await browser.$("button=Cancel").click();
+    expect(await getCardBackground(firstCard)).toBe(solidBackground);
+
+    expect(
+      (await readSavedBrowserConfiguration()).widgetTransparency,
+    ).toBeUndefined();
+
+    await openThemeSettings();
+    await globalSlider.click();
+    await browser.keys("End");
+    await browser.$("aria/Close homepage settings").click();
+    await browser.$("aria/Edit Web search").click();
+
+    const widgetDialog = browser.$("dialog");
+    const useGlobal = widgetDialog.$("label=Use global transparency setting");
+    const widgetSlider = widgetDialog.$('input[type="range"]');
+
+    await useGlobal.click();
+    await widgetSlider.click();
+    await browser.keys("Home");
+
+    expect(await getCardBackground(widgetDialog.$(".widget-host"))).toBe(
+      solidBackground,
+    );
+
+    expect(await getCardBackground(firstCard)).toBe(transparentBackground);
+    await widgetDialog.$("button=Apply changes").click();
+    expect(await getCardBackground(firstCard)).toBe(solidBackground);
+
+    await saveAndReloadHomepage();
+
+    const saved = await readSavedBrowserConfiguration();
+
+    expect(saved.widgetTransparency).toBe(100);
+    expect(
+      saved.tabs[0]?.widgets?.map((widget) => widget.transparency),
+    ).toEqual([0, undefined]);
+    await firstCard.waitForDisplayed();
+    expect(await getCardBackground(firstCard)).toBe(solidBackground);
+
+    expect(await getCardBackground(secondCard)).toBe(transparentBackground);
+
+    await browser.$("aria/Edit homepage").click();
+    await browser.$("aria/Edit Web search").click();
+    await useGlobal.click();
+    await widgetDialog.$("button=Apply changes").click();
+    await saveAndReloadHomepage();
+    expect(
+      (await readSavedBrowserConfiguration()).tabs[0]?.widgets?.[0]
+        ?.transparency,
+    ).toBeUndefined();
+    await firstCard.waitForDisplayed();
+    expect(await getCardBackground(firstCard)).toBe(transparentBackground);
   });
 
   it("waits for the saved theme and shares a single configuration request on reload", async () => {
@@ -101,6 +198,8 @@ describe("Global color theme in Firefox", () => {
     expect(await browser.$("button=Background").isFocused()).toBe(true);
     await browser.keys("Tab");
     expect(await browser.$("#theme-preset").isFocused()).toBe(true);
+    await browser.keys("Tab");
+    expect(await browser.$('aside input[type="range"]').isFocused()).toBe(true);
     await browser.keys("Tab");
     expect(await picker.isFocused()).toBe(true);
 

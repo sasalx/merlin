@@ -40,6 +40,14 @@ function updateTheme(theme: Theme | undefined): void {
   }
 }
 
+function updateGlobalTransparency(transparency: number | undefined): void {
+  if (transparency === undefined) {
+    delete configuration.value.widgetTransparency;
+  } else {
+    configuration.value.widgetTransparency = transparency;
+  }
+}
+
 function updateTabBackground(backgroundId: string | undefined): void {
   if (!activeTab.value) {
     return;
@@ -156,7 +164,9 @@ function updateTabBackground(backgroundId: string | undefined): void {
       :theme="configuration.theme"
       :saved-theme="savedTheme"
       :busy="busy"
+      :transparency="configuration.widgetTransparency"
       @update:theme="updateTheme"
+      @update:transparency="updateGlobalTransparency"
     />
     <BackgroundSettings
       v-else-if="activeTab"

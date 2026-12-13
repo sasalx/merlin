@@ -3,9 +3,15 @@ import { computed, ref } from "vue";
 
 import BaseButton from "~/components/atoms/BaseButton.vue";
 import BaseIcon from "~/components/atoms/BaseIcon.vue";
+import TransparencySlider from "~/components/atoms/TransparencySlider.vue";
 
 import type { SearchWidget } from "~shared/configuration";
 
+defineProps<{ globalTransparency: number }>();
+
+const transparency = defineModel<number | undefined>("transparency", {
+  required: true,
+});
 const settings = defineModel<SearchWidget>("settings", { required: true });
 const activePanel = ref<"general" | "engines" | "bangs">("general");
 const selectedEngineId = ref<string>();
@@ -159,6 +165,10 @@ function removeSearchBang(index: number): void {
         <input v-model="settings.focusShortcut" type="checkbox" />
         Press s to focus search
       </label>
+      <TransparencySlider
+        v-model="transparency"
+        :inherited-value="globalTransparency"
+      />
     </fieldset>
     <fieldset
       v-show="activePanel === 'engines'"

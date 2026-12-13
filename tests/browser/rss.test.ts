@@ -338,6 +338,12 @@ describe("RSS widget in Firefox", () => {
     await browser.$('input[id^="rss-limit-"]').setValue("3");
     await browser.$("button=Display").click();
     await browser.$("label*=Show excerpts").click();
+    await browser
+      .$("dialog")
+      .$("label=Use global transparency setting")
+      .click();
+    await browser.$("dialog").$('input[type="range"]').click();
+    await browser.keys("End");
     expect(provider).not.toHaveBeenCalled();
     await browser.$("dialog").$("button=Add widget").click();
     await browser.$("dialog").waitForExist({ reverse: true });
@@ -377,6 +383,7 @@ describe("RSS widget in Firefox", () => {
       sources: [expect.objectContaining({ url: "https://news.example/feed" })],
       columns: [expect.objectContaining({ itemLimit: 3 })],
       showExcerpt: true,
+      transparency: 100,
     });
     await browser.$("a=Article 1").click();
     await browser.waitUntil(

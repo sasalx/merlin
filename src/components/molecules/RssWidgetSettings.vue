@@ -3,6 +3,7 @@ import { ref } from "vue";
 
 import BaseButton from "~/components/atoms/BaseButton.vue";
 import BaseIcon from "~/components/atoms/BaseIcon.vue";
+import TransparencySlider from "~/components/atoms/TransparencySlider.vue";
 
 import { createRssSource } from "~/widgets/rss/settings";
 import {
@@ -11,6 +12,11 @@ import {
   type RssWidget,
 } from "~shared/configuration";
 
+defineProps<{ globalTransparency: number }>();
+
+const transparency = defineModel<number | undefined>("transparency", {
+  required: true,
+});
 const settings = defineModel<RssWidget>("settings", {
   required: true,
 });
@@ -153,6 +159,10 @@ function updateFeedLabel(source: RssSource, event: Event): void {
         <input v-model="settings.showExcerpt" type="checkbox" />
         Show excerpts
       </label>
+      <TransparencySlider
+        v-model="transparency"
+        :inherited-value="globalTransparency"
+      />
     </fieldset>
     <fieldset v-else-if="activeTab === 'Feeds'" aria-label="Feed settings">
       <div class="rss-settings__source-heading">

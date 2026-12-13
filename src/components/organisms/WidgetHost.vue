@@ -46,6 +46,11 @@ onErrorCaptured(() => {
       'widget-host--search': widgetType === 'search',
       'widget-host--rss': widgetType === 'rss',
     }"
+    :style="
+      settings.transparency === undefined
+        ? undefined
+        : { '--widget-transparency': `${settings.transparency}%` }
+    "
     :aria-label="title"
     :aria-busy="state === 'loading'"
   >
@@ -102,7 +107,11 @@ onErrorCaptured(() => {
   min-width: 0;
   border: 1px solid var(--color-border-muted);
   border-radius: var(--radius-panel);
-  background: var(--color-surface);
+  background: color-mix(
+    in srgb,
+    transparent var(--widget-transparency, 0%),
+    var(--color-surface)
+  );
   &--search &__body {
     padding: var(--spacing-sp2);
   }

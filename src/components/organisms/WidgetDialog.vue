@@ -14,6 +14,7 @@ import type { Widget } from "~shared/configuration";
 const props = defineProps<{
   initialWidget?: Widget | undefined;
   error: string | null;
+  globalTransparency: number;
 }>();
 const emit = defineEmits<{ close: []; confirm: [settings: Widget] }>();
 const dialog = useTemplateRef<HTMLDialogElement>("widgetDialog");
@@ -31,6 +32,19 @@ watch(canApplySettings, (valid) => {
     validationAttempted.value = false;
   }
 });
+
+function updateWidgetTransparency(transparency: number | undefined): void {
+  const widget = selectedWidget.value;
+
+  if (!widget) {
+    return;
+  }
+  if (transparency === undefined) {
+    delete widget.transparency;
+  } else {
+    widget.transparency = transparency;
+  }
+}
 
 function confirmWidgetSettings(): void {
   validationAttempted.value = true;
@@ -167,8 +181,17 @@ onBeforeUnmount(() => dialog.value?.close());
           <SearchWidgetSettings
             v-if="selectedWidget.type === 'search'"
             v-model:settings="selectedWidget"
+            :global-transparency="globalTransparency"
+            :transparency="selectedWidget.transparency"
+            @update:transparency="updateWidgetTransparency"
           />
-          <RssWidgetSettings v-else v-model:settings="selectedWidget" />
+          <RssWidgetSettings
+            v-else
+            v-model:settings="selectedWidget"
+            :global-transparency="globalTransparency"
+            :transparency="selectedWidget.transparency"
+            @update:transparency="updateWidgetTransparency"
+          />
           <p
             v-if="validationAttempted && !canApplySettings"
             class="widget-dialog__error"
@@ -257,6 +280,11 @@ onBeforeUnmount(() => dialog.value?.close());
     overflow: auto;
     padding: var(--spacing-sp6);
     background: var(--color-background);
+    background-image:
+      linear-gradient(var(--background-wash), var(--background-wash)),
+      var(--tab-background-image, none);
+    background-position: center;
+    background-size: cover;
     h2 {
       color: var(--color-text-muted);
       font-size: var(--type-small);

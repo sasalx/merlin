@@ -274,6 +274,14 @@ export async function createConfigurationStore(dataDir: string) {
         } else {
           yamlDocument.delete("theme");
         }
+        if (update.configuration.widgetTransparency !== undefined) {
+          yamlDocument.set(
+            "widgetTransparency",
+            update.configuration.widgetTransparency,
+          );
+        } else {
+          yamlDocument.delete("widgetTransparency");
+        }
         if (update.configuration.feeds !== undefined) {
           yamlDocument.set(
             "feeds",

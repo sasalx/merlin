@@ -51,11 +51,14 @@ const WidgetLayoutSchema = Type.Object(
   { additionalProperties: false },
 );
 
+const TransparencySchema = Type.Integer({ minimum: 0, maximum: 100 });
+
 export const SearchWidgetSchema = Type.Object(
   {
     id: Type.String({ pattern: identifierPattern }),
     type: Type.Literal("search"),
     layout: WidgetLayoutSchema,
+    transparency: Type.Optional(TransparencySchema),
     showTitle: Type.Optional(Type.Boolean()),
     showButton: Type.Optional(Type.Boolean()),
     autofocus: Type.Optional(Type.Boolean()),
@@ -78,6 +81,7 @@ const rssWidgetProperties = {
   id: Type.String({ pattern: identifierPattern }),
   type: Type.Literal("rss"),
   layout: WidgetLayoutSchema,
+  transparency: Type.Optional(TransparencySchema),
   title: titleSchema,
   showTitle: Type.Boolean(),
   showSource: Type.Boolean(),
@@ -145,6 +149,7 @@ export const ConfigurationSchema = Type.Object(
     version: Type.Literal(2),
     title: titleSchema,
     theme: Type.Optional(ThemeSchema),
+    widgetTransparency: Type.Optional(TransparencySchema),
     tabs: Type.Array(TabSchema, { minItems: 1, maxItems: 32 }),
     feeds: Type.Optional(
       Type.Array(FeedSourceSchema, { maxItems: maximumFeedSources }),

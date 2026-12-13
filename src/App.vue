@@ -43,17 +43,19 @@ const {
   removeWidget,
 } = useConfiguration();
 
-const themeStyle = computed(() => {
-  const colors: Record<string, string> = {};
+const appearanceStyle = computed(() => {
+  const style: Record<string, string> = {
+    "--widget-transparency": `${configuration.value?.widgetTransparency ?? 0}%`,
+  };
 
   for (const color of themeColors) {
     const value = configuration.value?.theme?.[color];
 
     if (isHexColor(value)) {
-      colors[`--color-${color}`] = value;
+      style[`--color-${color}`] = value;
     }
   }
-  return colors;
+  return style;
 });
 
 const DashboardGrid = defineAsyncComponent(
@@ -139,7 +141,7 @@ watch([editing, activeTabId], () => {
     v-if="initialLoadComplete"
     class="homepage"
     :class="{ 'homepage--background': tabBackgroundStyle }"
-    :style="[themeStyle, tabBackgroundStyle]"
+    :style="[appearanceStyle, tabBackgroundStyle]"
   >
     <a class="skip-link" href="#main">Skip to content</a>
     <div class="shell" @keydown="handleSearchShortcut">
@@ -273,6 +275,7 @@ watch([editing, activeTabId], () => {
       <WidgetDialog
         v-if="widgetDialog"
         :initial-widget="widgetDialog.widget"
+        :global-transparency="configuration?.widgetTransparency ?? 0"
         :error="message"
         @close="widgetDialog = undefined"
         @confirm="applyWidgetSettings"
@@ -287,12 +290,12 @@ watch([editing, activeTabId], () => {
   color: var(--color-text);
   background: var(--color-background);
   font-family: var(--type-sans);
+  --background-wash: color-mix(
+    in srgb,
+    var(--color-background) 40%,
+    transparent
+  );
   &--background {
-    --background-wash: color-mix(
-      in srgb,
-      var(--color-background) 40%,
-      transparent
-    );
     background-image:
       linear-gradient(var(--background-wash), var(--background-wash)),
       var(--tab-background-image);

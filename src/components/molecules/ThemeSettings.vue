@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, useTemplateRef } from "vue";
 
 import BaseButton from "~/components/atoms/BaseButton.vue";
+import TransparencySlider from "~/components/atoms/TransparencySlider.vue";
 
 import { themePresets } from "~/styles/themePresets";
 import {
@@ -12,6 +13,9 @@ import {
   themeColors,
 } from "~shared/theme";
 
+const transparency = defineModel<number | undefined>("transparency", {
+  required: true,
+});
 const props = defineProps<{
   theme: Theme | undefined;
   savedTheme: Theme | undefined;
@@ -125,6 +129,7 @@ function getPickerColor(color: ThemeColor): string | undefined {
         </option>
       </select>
     </div>
+    <TransparencySlider v-model="transparency" />
     <div
       v-for="color in themeColors"
       :key="color"
