@@ -11,7 +11,10 @@ import { gridCellHeight } from "~/utils/gridLayout";
 
 import type { GridLayout } from "~shared/configuration";
 
-const props = defineProps<{ layout: GridLayout; editable: boolean }>();
+const props = defineProps<{
+  layout: GridLayout;
+  editable: boolean;
+}>();
 const emit = defineEmits<{ change: [layout: GridLayout] }>();
 const DesktopGrid = defineAsyncComponent(
   () => import("~/components/organisms/DesktopGrid.vue"),
@@ -40,7 +43,7 @@ onBeforeUnmount(() =>
       v-for="item in stackedLayout"
       :key="item.id"
       class="dashboard-stack__item"
-      :style="{ height: `${item.h * gridCellHeight}px` }"
+      :style="{ '--widget-max-height': `${item.h * gridCellHeight}px` }"
     >
       <slot :item="item" />
     </div>

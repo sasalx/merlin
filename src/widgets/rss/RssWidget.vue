@@ -266,7 +266,7 @@ function formatArticleAge(value: string): string {
   }
   &__source {
     color: var(--color-accent);
-    font-size: var(--type-small);
+    font-size: var(--type-headline);
     margin-bottom: var(--spacing-sp3);
     overflow-wrap: anywhere;
     font-weight: 650;

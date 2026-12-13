@@ -276,7 +276,7 @@ describe("Firefox history extension", () => {
     const second = createSearchWidgetFixture({
       id: "second-search",
       title: "Second search",
-      layout: { x: 6, y: 0, w: 6, h: 2 },
+      layout: { x: 6, y: 0, w: 6, h: 4 },
     });
 
     await loadBrowserConfiguration(createWidgetConfiguration([first, second]));

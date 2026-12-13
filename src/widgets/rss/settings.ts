@@ -22,6 +22,6 @@ export function createRssWidget(): RssWidget {
     showSource: true,
     showTimestamp: true,
     showExcerpt: false,
-    layout: { x: 0, y: 0, w: 6, h: 6 },
+    layout: { x: 0, y: 0, w: 6, h: 18 },
   };
 }

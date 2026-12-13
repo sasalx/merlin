@@ -25,7 +25,7 @@ const titleSchema = Type.String({
 });
 
 export const gridColumns = 12;
-export const maximumGridRows = 64;
+export const maximumGridRows = 192;
 
 const GridLayoutSchema = Type.Array(
   Type.Object(

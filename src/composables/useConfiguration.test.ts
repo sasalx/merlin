@@ -5,9 +5,10 @@ import { loadConfiguration, saveConfiguration } from "~/api/configuration";
 import { useConfiguration } from "~/composables/useConfiguration";
 import { createRssWidget } from "~/widgets/rss/settings";
 import { createSearchWidget } from "~/widgets/search/settings";
-import type {
-  ConfigurationResponse,
-  SearchWidget,
+import {
+  type ConfigurationResponse,
+  maximumGridRows,
+  type SearchWidget,
 } from "~shared/configuration";
 
 vi.mock("~/api/configuration", () => ({
@@ -94,7 +95,7 @@ describe("Configuration editing", () => {
 
     expect(widget).toMatchObject({
       type: "rss",
-      layout: { h: 6 },
+      layout: { h: 18 },
       sources: rss.sources,
     });
     expect(widget.id).toMatch(/^rss-/);
@@ -110,7 +111,7 @@ describe("Configuration editing", () => {
 
     expect(editor.activeTab.value?.widgets?.[0]).toMatchObject({
       title: "Updated",
-      layout: { x: 0, y: 0, w: 6, h: 6 },
+      layout: { x: 0, y: 0, w: 6, h: 18 },
     });
 
     expect(
@@ -135,7 +136,7 @@ describe("Configuration editing", () => {
 
     expect(widgets).toHaveLength(2);
     expect(widgets[0]?.id).not.toBe(widgets[1]?.id);
-    expect(layout.map((item) => item.y)).toEqual([0, 2]);
+    expect(layout.map((item) => item.y)).toEqual([0, 4]);
     expect(editor.canSave.value).toBe(true);
     widgets[0]!.engine = "duckduckgo";
     editor.activeTabId.value = "work";
@@ -208,7 +209,7 @@ describe("Configuration editing", () => {
       title: "Web",
       engine: "custom",
       showButton: false,
-      layout: { y: 2 },
+      layout: { y: 4 },
     });
     expect(editor.activeTab.value!.widgets![1]!.id).not.toBe(settings.id);
     settings.engines[0]!.name = "Updated";
@@ -224,7 +225,13 @@ describe("Configuration editing", () => {
     editor.startEditingConfiguration();
     editor.addWidget(createSearchWidget());
     editor.updateTabLayout([
-      { id: editor.activeTabLayout.value[0]!.id, x: 0, y: 0, w: 12, h: 64 },
+      {
+        id: editor.activeTabLayout.value[0]!.id,
+        x: 0,
+        y: 0,
+        w: 12,
+        h: maximumGridRows,
+      },
     ]);
     editor.addWidget(createSearchWidget());
     expect(editor.activeTab.value?.widgets).toHaveLength(1);

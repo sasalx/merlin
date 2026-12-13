@@ -14,6 +14,6 @@ export function createSearchWidget(): SearchWidget {
     showButton: true,
     autofocus: false,
     focusShortcut: false,
-    layout: { x: 0, y: 0, w: 6, h: 2 },
+    layout: { x: 0, y: 0, w: 6, h: 4 },
   };
 }

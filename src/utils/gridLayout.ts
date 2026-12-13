@@ -2,7 +2,7 @@ import type { GridStackNode } from "gridstack";
 
 import type { GridLayout } from "~shared/configuration";
 
-export const gridCellHeight = 96;
+export const gridCellHeight = 32;
 
 export function hasMatchingGridLayout(
   nodes: readonly GridStackNode[],

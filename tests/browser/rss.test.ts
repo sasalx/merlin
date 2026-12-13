@@ -140,7 +140,7 @@ describe("RSS widget in Firefox", () => {
 
     await loadBrowserConfiguration(
       createWidgetConfiguration([
-        createRssWidgetFixture({ layout: { x: 0, y: 0, w: 12, h: 6 } }),
+        createRssWidgetFixture({ layout: { x: 0, y: 0, w: 12, h: 18 } }),
       ]),
     );
     await browser.$("a=Article 1").waitForDisplayed();
@@ -292,7 +292,7 @@ describe("RSS widget in Firefox", () => {
     const provider = mockFeedTransport();
     const requests = await mockSnapshot(cached);
     const configuration = createWidgetConfiguration([
-      createRssWidgetFixture({ layout: { x: 0, y: 30, w: 6, h: 6 } }),
+      createRssWidgetFixture({ layout: { x: 0, y: 90, w: 6, h: 18 } }),
     ]);
 
     await loadBrowserConfiguration(configuration);
@@ -425,6 +425,46 @@ describe("RSS widget in Firefox", () => {
     expect(await browser.$(".rss-widget").isExisting()).toBe(false);
   });
 
+  it("keeps the feed in place when the search widget above it is removed", async () => {
+    mockFeedTransport();
+
+    const feedLayout = { x: 0, y: 5, w: 6, h: 18 };
+
+    await loadBrowserConfiguration(
+      createWidgetConfiguration([
+        createSearchWidgetFixture({
+          showTitle: false,
+          layout: { x: 0, y: 0, w: 6, h: 3 },
+        }),
+        createRssWidgetFixture({ layout: feedLayout }),
+      ]),
+    );
+    await browser.$("a=Article 1").waitForDisplayed();
+
+    const feedCard = browser.$('[gs-id="rss-fixture"] .widget-host');
+    const originalPosition = await feedCard.getLocation();
+
+    await browser.$("aria/Edit homepage").click();
+    await browser.$("aria/Close homepage settings").click();
+    await browser.$("aria/Remove Web search").click();
+    await browser.$('[gs-id="search-fixture"]').waitForExist({ reverse: true });
+
+    const draftPosition = await feedCard.getLocation();
+
+    expect(draftPosition.x).toBe(originalPosition.x);
+    expect(Math.abs(draftPosition.y - originalPosition.y)).toBeLessThan(1);
+    await saveAndReloadHomepage();
+    await browser.$("a=Article 1").waitForDisplayed();
+
+    const savedPosition = await feedCard.getLocation();
+
+    expect(savedPosition.x).toBe(originalPosition.x);
+    expect(Math.abs(savedPosition.y - originalPosition.y)).toBeLessThan(1);
+    expect(
+      (await readSavedBrowserConfiguration()).tabs[0]!.widgets![0]!.layout,
+    ).toEqual(feedLayout);
+  });
+
   it("keeps search usable while a feed is slow and displays results when ready", async () => {
     let finishFeed!: (response: typeof feedResponse) => void;
     const provider = vi
@@ -440,7 +480,7 @@ describe("RSS widget in Firefox", () => {
       await loadBrowserConfiguration(
         createWidgetConfiguration([
           createRssWidgetFixture(),
-          createSearchWidgetFixture({ layout: { x: 6, y: 0, w: 6, h: 2 } }),
+          createSearchWidgetFixture({ layout: { x: 6, y: 0, w: 6, h: 4 } }),
         ]),
       );
       await browser.$("p=Loading articles…").waitForDisplayed();

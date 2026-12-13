@@ -190,7 +190,7 @@ describe("Tab configuration", () => {
       [{ id: "bad", x: -1, y: 0, w: 1, h: 1 }],
       [{ id: "bad", x: 0.5, y: 0, w: 1, h: 1 }],
       [{ id: "bad", x: 11, y: 0, w: 2, h: 1 }],
-      [{ id: "bad", x: 0, y: 63, w: 1, h: 2 }],
+      [{ id: "bad", x: 0, y: 191, w: 1, h: 2 }],
       [{ id: "bad", x: 0, y: 0, w: 0, h: 1 }],
       [{ id: "bad", x: 0, y: 0, w: 1, h: 1, content: "<script>" }],
       [layout[0], { ...layout[1], x: 1 }],

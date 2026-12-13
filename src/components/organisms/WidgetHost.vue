@@ -42,32 +42,39 @@ onErrorCaptured(() => {
   <section
     ref="widgetContainer"
     class="widget-host"
+    :class="{
+      'widget-host--search': widgetType === 'search',
+      'widget-host--rss': widgetType === 'rss',
+    }"
     :aria-label="title"
     :aria-busy="state === 'loading'"
   >
     <header
-      v-show="editable || settings.showTitle !== false"
-      class="widget-host__header grid-item-handle"
-      :class="{ 'widget-host__header--overlay': settings.showTitle === false }"
+      v-show="settings.showTitle !== false"
+      class="widget-host__header"
+      :class="{ 'grid-item-handle': !editable }"
     >
-      <h2 v-show="settings.showTitle !== false">{{ title }}</h2>
-      <div v-if="editable" class="widget-host__actions">
-        <BaseButton
-          variant="quiet"
-          :aria-label="`Edit ${title}`"
-          @click="$emit('edit')"
-        >
-          <BaseIcon name="edit" />
-        </BaseButton>
-        <BaseButton
-          variant="quiet"
-          :aria-label="`Remove ${title}`"
-          @click="$emit('remove')"
-        >
-          <BaseIcon name="close" />
-        </BaseButton>
-      </div>
+      <h2>{{ title }}</h2>
     </header>
+    <div v-if="editable" class="widget-host__actions">
+      <span class="widget-host__grip grid-item-handle" :title="`Move ${title}`">
+        <BaseIcon name="grip" />
+      </span>
+      <BaseButton
+        variant="quiet"
+        :aria-label="`Edit ${title}`"
+        @click="$emit('edit')"
+      >
+        <BaseIcon name="edit" />
+      </BaseButton>
+      <BaseButton
+        variant="quiet"
+        :aria-label="`Remove ${title}`"
+        @click="$emit('remove')"
+      >
+        <BaseIcon name="close" />
+      </BaseButton>
+    </div>
     <div class="widget-host__body">
       <p v-if="state === 'loading'" role="status">Loading…</p>
       <div v-else-if="state === 'error'" role="status">
@@ -96,19 +103,15 @@ onErrorCaptured(() => {
   border: 1px solid var(--color-border-muted);
   border-radius: var(--radius-panel);
   background: var(--color-surface);
+  &--search &__body {
+    padding: var(--spacing-sp2);
+  }
   &__header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    min-height: 44px;
-    padding-inline: var(--spacing-sp3);
+    padding: var(--spacing-sp2) var(--spacing-sp3);
     border-bottom: 1px solid var(--color-border-muted);
-  }
-  &__header--overlay {
-    position: absolute;
-    inset: 0 0 auto;
-    z-index: 1;
-    border-bottom: 0;
   }
   h2 {
     min-width: 0;
@@ -117,10 +120,23 @@ onErrorCaptured(() => {
     font-weight: 650;
     color: var(--color-text);
   }
+  &--rss h2 {
+    font-size: var(--type-headline);
+  }
   &__actions {
-    margin-left: auto;
+    position: absolute;
+    inset: 0 0 auto auto;
+    z-index: 1;
     display: flex;
-    flex-shrink: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 100%;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
+  }
+  &__grip {
+    display: none;
   }
   &__body {
     flex: 1;
@@ -129,6 +145,20 @@ onErrorCaptured(() => {
     padding: var(--spacing-sp3);
     scrollbar-width: thin;
     scrollbar-color: var(--color-border) var(--color-surface);
+  }
+}
+@media (max-width: 760px) {
+  .widget-host {
+    height: auto;
+    max-height: var(--widget-max-height);
+  }
+}
+@media (min-width: 761px) {
+  .widget-host__grip {
+    display: grid;
+    width: 32px;
+    flex: 0 0 auto;
+    place-items: center;
   }
 }
 </style>

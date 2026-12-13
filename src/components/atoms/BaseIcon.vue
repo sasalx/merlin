@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowUp,
   CornerDownLeft,
+  GripVertical,
   Pencil,
   Rss,
   Search,
@@ -19,6 +20,7 @@ const icons = {
   search: Search,
   enter: CornerDownLeft,
   rss: Rss,
+  grip: GripVertical,
 } as const;
 
 withDefaults(

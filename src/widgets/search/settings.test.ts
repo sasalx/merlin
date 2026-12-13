@@ -23,7 +23,7 @@ const widget: SearchWidget = {
   title: "Search",
   engine: "duckduckgo",
   placeholder: "Find",
-  layout: { x: 0, y: 0, w: 6, h: 2 },
+  layout: { x: 0, y: 0, w: 6, h: 4 },
 };
 
 describe("Search engine configuration", () => {

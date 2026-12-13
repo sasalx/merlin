@@ -38,7 +38,7 @@ export function createSearchWidgetFixture(
     showButton: true,
     autofocus: false,
     focusShortcut: false,
-    layout: { x: 0, y: 0, w: 6, h: 2 },
+    layout: { x: 0, y: 0, w: 6, h: 4 },
     ...settings,
   };
 }
@@ -69,7 +69,7 @@ export function createRssWidgetFixture(
     showSource: true,
     showTimestamp: true,
     showExcerpt: false,
-    layout: { x: 0, y: 0, w: 6, h: 6 },
+    layout: { x: 0, y: 0, w: 6, h: 18 },
     ...settings,
   };
 }

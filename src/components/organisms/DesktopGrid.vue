@@ -11,7 +11,10 @@ import {
   maximumGridRows,
 } from "~shared/configuration";
 
-const props = defineProps<{ layout: GridLayout; editable: boolean }>();
+const props = defineProps<{
+  layout: GridLayout;
+  editable: boolean;
+}>();
 const emit = defineEmits<{ change: [layout: GridLayout] }>();
 const container = ref<HTMLElement>();
 const gridItems = useTemplateRef<HTMLElement[]>("gridItems");
@@ -38,16 +41,18 @@ onMounted(() => {
   if (!container.value) {
     return;
   }
+
+  const margin = getComputedStyle(container.value)
+    .getPropertyValue("--spacing-sp2")
+    .trim();
+
   grid =
     GridStack.init(
       {
         column: gridColumns,
         mode: "float",
         cellHeight: gridCellHeight,
-        margin: getComputedStyle(container.value)
-          .getPropertyValue("--spacing-sp2")
-          .trim(),
-        minRow: 4,
+        margin,
         maxRow: maximumGridRows,
         animate: false,
         staticGrid: !props.editable,
@@ -146,13 +151,10 @@ onBeforeUnmount(() => {
 .grid-stack {
   min-width: 0;
 }
-.grid-stack-item-content {
-  overflow: auto;
-}
 .dashboard-grid--editable :deep(.grid-item-handle) {
   cursor: move;
 }
-:deep(.ui-resizable-se) {
+.grid-stack > .grid-stack-item > :deep(.ui-resizable-se) {
   background-image: none;
   &::after {
     content: "";
@@ -165,7 +167,7 @@ onBeforeUnmount(() => {
     border-bottom: 2px solid var(--color-accent);
   }
 }
-.grid-stack-placeholder :deep(.placeholder-content) {
+.grid-stack > :deep(.grid-stack-placeholder > .placeholder-content) {
   border: 1px dashed var(--color-accent);
   border-radius: var(--radius-panel);
   background: var(--color-surface-raised);

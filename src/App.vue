@@ -398,6 +398,7 @@ watch([editing, activeTabId], () => {
 }
 @media (max-width: 760px) {
   .shell {
+    --edit-toolbar-height: 64px;
     width: calc(100% - var(--spacing-sp4));
     &__header {
       flex-wrap: wrap;
@@ -406,15 +407,35 @@ watch([editing, activeTabId], () => {
     }
   }
   .shell__actions {
-    width: 100%;
-    border-top: 1px solid var(--color-border-muted);
+    position: fixed;
+    inset: auto var(--spacing-sp2) var(--spacing-sp2);
+    z-index: 11;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--spacing-sp1);
+    min-height: var(--edit-toolbar-height);
+    padding-inline: var(--spacing-sp1);
+    border: 1px solid var(--color-border-muted);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+
+    > button {
+      min-width: 0;
+      padding-inline: var(--spacing-sp1);
+    }
+  }
+  .shell:has(.shell__actions) .configuration-message {
+    bottom: calc(var(--edit-toolbar-height) + var(--spacing-sp4));
   }
   .configuration-editor {
     top: auto;
     right: var(--spacing-sp2);
-    bottom: var(--spacing-sp2);
+    bottom: calc(var(--edit-toolbar-height) + var(--spacing-sp4));
     width: calc(100% - var(--spacing-sp4));
-    max-height: 65svh;
+    max-height: min(
+      65svh,
+      calc(100svh - var(--edit-toolbar-height) - var(--spacing-sp8))
+    );
   }
 }
 </style>
