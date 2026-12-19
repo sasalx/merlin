@@ -40,13 +40,24 @@ describe("Tab backgrounds in Firefox", () => {
 
   async function openBackgroundSettings(): Promise<void> {
     await browser.$("aria/Edit homepage").click();
-    await browser.$("button=Background").click();
+    await browser.$("button=Settings").click();
+
+    const picker = browser.$('select[aria-label="Settings section"]');
+
+    if (await picker.isDisplayed()) {
+      await picker.selectByVisibleText("Background");
+    } else {
+      await browser.$("button=Background").click();
+    }
   }
 
   it("previews, cancels, saves, shares and removes tab backgrounds", async () => {
     await openBackgroundSettings();
     await browser.$("#background-image").setValue(imagePath);
     await browser.$(".homepage--background").waitForExist();
+    await browser.$("button=Preview").click();
+    await browser.$("#homepage-settings").waitForDisplayed({ reverse: true });
+    expect(await browser.$(".homepage--background").isExisting()).toBe(true);
     await browser.$("button=Cancel").click();
     expect(await browser.$(".homepage--background").isExisting()).toBe(false);
     expect(

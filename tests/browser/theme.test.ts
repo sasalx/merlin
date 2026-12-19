@@ -17,7 +17,8 @@ import {
 
 async function openThemeSettings(): Promise<void> {
   await browser.$("aria/Edit homepage").click();
-  await browser.$("button=Theme").click();
+  await browser.$("button=Settings").click();
+  await browser.$("button=Appearance").click();
 }
 
 function getHomepageBackground(): Promise<string> {
@@ -64,7 +65,7 @@ describe("Global color theme in Firefox", () => {
 
     await openThemeSettings();
 
-    const globalSlider = browser.$('aside input[type="range"]');
+    const globalSlider = browser.$('#homepage-settings input[type="range"]');
 
     await globalSlider.click();
     await browser.keys("End");
@@ -197,9 +198,15 @@ describe("Global color theme in Firefox", () => {
     await browser.keys("Tab");
     expect(await browser.$("button=Background").isFocused()).toBe(true);
     await browser.keys("Tab");
+    expect(await browser.$(".configuration-editor__content").isFocused()).toBe(
+      true,
+    );
+    await browser.keys("Tab");
     expect(await browser.$("#theme-preset").isFocused()).toBe(true);
     await browser.keys("Tab");
-    expect(await browser.$('aside input[type="range"]').isFocused()).toBe(true);
+    expect(
+      await browser.$('#homepage-settings input[type="range"]').isFocused(),
+    ).toBe(true);
     await browser.keys("Tab");
     expect(await picker.isFocused()).toBe(true);
 
@@ -251,12 +258,13 @@ describe("Global color theme in Firefox", () => {
     ).toBe("rgb(37, 44, 64)");
 
     await browser.$("aria/Edit homepage").click();
+    await browser.$("button=Settings").click();
     await browser.$("#homepage-title").setValue("Renamed");
-    await browser.$("button=Theme").click();
+    await browser.$("button=Appearance").click();
     await browser.$("#theme-preset").selectByVisibleText("Catppuccin Mocha");
     expect(await getHomepageBackground()).toBe("rgb(30, 30, 46)");
-    await browser.$("button=Page / tabs").click();
-    await browser.$("button=Theme").click();
+    await browser.$("button=Pages & tabs").click();
+    await browser.$("button=Appearance").click();
     expect(await browser.$("#theme-preset").getValue()).toBe(
       "Catppuccin Mocha",
     );

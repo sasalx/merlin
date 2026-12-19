@@ -67,6 +67,7 @@ describe("Homepage in Firefox", () => {
 
   it("discards a page title change when editing is cancelled", async () => {
     await browser.$("aria/Edit homepage").click();
+    await browser.$("button=Settings").click();
     await browser.$("#homepage-title").setValue("Discard this");
     await browser.$("button=Cancel").click();
     await browser.$("aria/Edit homepage").waitForDisplayed();
@@ -77,6 +78,7 @@ describe("Homepage in Firefox", () => {
 
   it("persists page and tab names and serves the renamed route directly", async () => {
     await browser.$("aria/Edit homepage").click();
+    await browser.$("button=Settings").click();
     await browser.$("#homepage-title").setValue("My dashboard");
     await browser.$("#name-work").setValue("Projects");
     await saveAndReloadHomepage();
@@ -89,8 +91,52 @@ describe("Homepage in Firefox", () => {
     expect(await browser.$("aria/Tabs").getText()).toContain("Projects");
   });
 
+  it("previews the actual dashboard across tabs and returns to the same section", async () => {
+    const configuration = createWidgetConfiguration([
+      createSearchWidgetFixture({
+        placeholder: "Find something",
+        transparency: 40,
+      }),
+    ]);
+
+    await loadBrowserConfiguration(configuration);
+    await browser.$("aria/Edit homepage").click();
+    await browser.$("button=Settings").click();
+    await browser.$("button=Appearance").click();
+    await browser.$("#theme-background").setValue("#17213a");
+    await browser.$("button=Preview").click();
+    await browser.$("#homepage-settings").waitForDisplayed({ reverse: true });
+
+    const backToSettings = browser.$("button=Back to settings");
+
+    expect(await backToSettings.isFocused()).toBe(true);
+    expect(await browser.$("aria/Edit Web search").isExisting()).toBe(false);
+    expect(
+      await browser.$('[gs-id="search-fixture"] .widget-host').isDisplayed(),
+    ).toBe(true);
+    await browser.$("=Work").click();
+    expect(
+      await browser.$('a[href="/work"][aria-current="page"]').isDisplayed(),
+    ).toBe(true);
+    expect((await readSavedBrowserConfiguration()).theme).toBeUndefined();
+
+    await resizeBrowserViewport(headless ? 420 : 600, 900);
+    await backToSettings.click();
+    expect(
+      await browser.$('select[aria-label="Settings section"]').getValue(),
+    ).toBe("Appearance");
+    expect(await browser.$("#theme-background").getValue()).toBe("#17213a");
+    await browser.$("button=Preview").click();
+    await saveAndReloadHomepage();
+    expect((await readSavedBrowserConfiguration()).theme).toEqual({
+      background: "#17213a",
+    });
+    expect(await browser.getUrl()).toBe(`${origin}/work`);
+  });
+
   it("preserves an unsaved draft after a save failure and allows retry", async () => {
     await browser.$("aria/Edit homepage").click();
+    await browser.$("button=Settings").click();
     await browser.$("#homepage-title").setValue("Retry save");
 
     const failedSave = await browser.mock(`${origin}/api/configuration`, {
@@ -103,7 +149,7 @@ describe("Homepage in Firefox", () => {
     );
     await browser.$("button=Save").click();
     await browser
-      .$("button=Could not save. Your changes are still here. Try again.")
+      .$("p=Could not save. Your changes are still here. Try again.")
       .waitForDisplayed();
     expect(await browser.$("#homepage-title").getValue()).toBe("Retry save");
     expect((await readSavedBrowserConfiguration()).title).toBe("Browser test");
@@ -138,6 +184,7 @@ describe("Homepage in Firefox", () => {
     const originalTab = await browser.getWindowHandle();
 
     await browser.$("aria/Edit homepage").click();
+    await browser.$("button=Settings").click();
     await browser.$("#homepage-title").setValue("First draft");
 
     const secondTab = await browser.newWindow(origin, { type: "tab" });
@@ -149,6 +196,7 @@ describe("Homepage in Firefox", () => {
     try {
       await secondTab.$("aria/Edit homepage").waitForEnabled();
       await secondTab.$("aria/Edit homepage").click();
+      await secondTab.$("button=Settings").click();
       await secondTab.$("#homepage-title").setValue("Second saved");
       await secondTab.$("button=Save").click();
       await secondTab.$("aria/Edit homepage").waitForEnabled();
@@ -158,7 +206,7 @@ describe("Homepage in Firefox", () => {
       await browser.$("button=Save").click();
       await browser
         .$(
-          "button=Settings changed elsewhere. Cancel and reload before saving again.",
+          "p=Settings changed elsewhere. Cancel and reload before saving again.",
         )
         .waitForDisplayed();
       expect(await browser.$("#homepage-title").getValue()).toBe("First draft");

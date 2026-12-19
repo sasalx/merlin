@@ -65,7 +65,11 @@ const WidgetDialog = defineAsyncComponent(
   () => import("~/components/organisms/WidgetDialog.vue"),
 );
 const widgetDialog = ref<{ widget?: Widget }>();
-const settingsPanelOpen = ref(true);
+const settingsOpen = ref(false);
+const previewing = ref(false);
+const canEditWidgets = computed(
+  () => editing.value && !previewing.value && !busy.value,
+);
 const uploadingBackground = ref(false);
 const tabBackgroundStyle = computed(() => {
   const backgroundId = activeTab.value?.backgroundId;
@@ -125,11 +129,28 @@ function applyWidgetSettings(settings: Widget): void {
   }
 }
 
+function openHomepageSettings(): void {
+  settingsOpen.value = true;
+  previewing.value = false;
+}
+
+function closeHomepageSettings(): void {
+  settingsOpen.value = false;
+}
+
+function previewHomepage(): void {
+  settingsOpen.value = false;
+  previewing.value = true;
+}
+
 const { handleSearchShortcut } = provideSearchFocusScope();
 
 watch([editing, activeTabId], () => {
   widgetDialog.value = undefined;
-  settingsPanelOpen.value = true;
+});
+watch(editing, () => {
+  settingsOpen.value = false;
+  previewing.value = false;
 });
 </script>
 
@@ -150,6 +171,10 @@ watch([editing, activeTabId], () => {
           class="shell__home"
           href="/"
           :aria-label="configuration?.title || 'Merlin'"
+          @click="
+            previewing &&
+            navigateToTab($event, configuration?.tabs[0]?.id ?? activeTabId)
+          "
         >
           <img src="/merlin-logo.svg" width="32" height="32" alt="" />
           <span>{{ configuration?.title || "Merlin" }}</span>
@@ -160,8 +185,13 @@ watch([editing, activeTabId], () => {
           :active-tab-id="activeTabId"
           @navigate="navigateToTab"
         />
-        <div v-if="editing" class="shell__actions">
+        <div
+          v-if="editing"
+          class="shell__actions"
+          :class="{ 'shell__actions--preview': previewing }"
+        >
           <BaseButton
+            v-if="!previewing"
             variant="quiet"
             :disabled="busy"
             @click="openWidgetLibrary"
@@ -171,26 +201,28 @@ watch([editing, activeTabId], () => {
           <BaseButton
             variant="quiet"
             :disabled="busy"
-            :aria-expanded="settingsPanelOpen"
-            aria-controls="homepage-settings"
-            @click="settingsPanelOpen = !settingsPanelOpen"
+            :aria-expanded="settingsOpen"
+            :aria-controls="settingsOpen ? 'homepage-settings' : undefined"
+            @click="openHomepageSettings"
           >
-            Settings
+            {{ previewing ? "Back to settings" : "Settings" }}
           </BaseButton>
-          <BaseButton
-            :busy="busy"
-            :disabled="!canSave || uploadingBackground"
-            @click="saveConfigurationChanges"
-          >
-            Save
-          </BaseButton>
-          <BaseButton
-            variant="quiet"
-            :disabled="busy"
-            @click="cancelConfigurationChanges"
-          >
-            Cancel
-          </BaseButton>
+          <template v-if="!settingsOpen">
+            <BaseButton
+              :busy="busy"
+              :disabled="!canSave || uploadingBackground"
+              @click="saveConfigurationChanges"
+            >
+              Save
+            </BaseButton>
+            <BaseButton
+              variant="quiet"
+              :disabled="busy"
+              @click="cancelConfigurationChanges"
+            >
+              Cancel
+            </BaseButton>
+          </template>
         </div>
         <BaseButton
           v-else-if="!busy && !notification && (warning || !configuration)"
@@ -213,7 +245,7 @@ watch([editing, activeTabId], () => {
       </header>
       <main id="main" class="shell__main" tabindex="-1">
         <BaseNotification
-          v-if="notification"
+          v-if="notification && !settingsOpen"
           :key="notification.kind"
           class="configuration-message"
           :message="notification.text"
@@ -229,49 +261,53 @@ watch([editing, activeTabId], () => {
             </BaseButton>
           </template>
         </BaseNotification>
-        <div class="workspace">
-          <div :key="activeTabId" class="dashboard-page">
-            <DashboardGrid
-              v-if="activeTabLayout.length"
-              :layout="activeTabLayout"
-              :editable="editing && !busy"
-              @change="updateTabLayout"
-            >
-              <template #default="{ item }">
-                <template
-                  v-for="widget in activeTab?.widgets?.filter(
-                    (candidate) => candidate.id === item.id,
-                  ) ?? []"
-                  :key="widget.id"
-                >
-                  <WidgetHost
-                    :widget-type="widget.type"
-                    :title="widget.title"
-                    :settings="widget"
-                    :editable="editing && !busy"
-                    @edit="openWidgetSettings(widget)"
-                    @remove="removeWidget(widget.id)"
-                  />
-                </template>
+        <div :key="activeTabId" class="dashboard-page" :inert="previewing">
+          <DashboardGrid
+            v-if="activeTabLayout.length"
+            :layout="activeTabLayout"
+            :editable="canEditWidgets"
+            @change="updateTabLayout"
+          >
+            <template #default="{ item }">
+              <template
+                v-for="widget in activeTab?.widgets?.filter(
+                  (candidate) => candidate.id === item.id,
+                ) ?? []"
+                :key="widget.id"
+              >
+                <WidgetHost
+                  :widget-type="widget.type"
+                  :title="widget.title"
+                  :settings="widget"
+                  :editable="canEditWidgets"
+                  @edit="openWidgetSettings(widget)"
+                  @remove="removeWidget(widget.id)"
+                />
               </template>
-            </DashboardGrid>
-          </div>
-          <ConfigurationEditor
-            v-if="draft && settingsPanelOpen"
-            id="homepage-settings"
-            v-model="draft"
-            :saved-theme="savedTheme"
-            :active-tab-id="activeTabId"
-            :busy="busy"
-            :can-save="canSave"
-            @close="settingsPanelOpen = false"
-            @add="addTab"
-            @remove="removeTab"
-            @move="moveTab"
-            @uploading="uploadingBackground = $event"
-          />
+            </template>
+          </DashboardGrid>
         </div>
       </main>
+      <ConfigurationEditor
+        v-if="draft"
+        id="homepage-settings"
+        v-model="draft"
+        :open="settingsOpen"
+        :saved-theme="savedTheme"
+        :active-tab-id="activeTabId"
+        :busy="busy"
+        :can-save="canSave"
+        :uploading="uploadingBackground"
+        :error="message"
+        @close="closeHomepageSettings"
+        @preview="previewHomepage"
+        @save="saveConfigurationChanges"
+        @cancel="cancelConfigurationChanges"
+        @add="addTab"
+        @remove="removeTab"
+        @move="moveTab"
+        @uploading="uploadingBackground = $event"
+      />
       <WidgetDialog
         v-if="widgetDialog"
         :initial-widget="widgetDialog.widget"
@@ -374,22 +410,6 @@ watch([editing, activeTabId], () => {
     transform: translateY(var(--spacing-sp1));
   }
 }
-.workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: var(--spacing-sp6);
-}
-.configuration-editor {
-  position: fixed;
-  top: 80px;
-  right: var(--spacing-sp4);
-  z-index: 10;
-  width: min(360px, calc(100% - var(--spacing-sp8)));
-  max-height: calc(100svh - 80px - var(--spacing-sp4));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
 .configuration-message {
   position: fixed;
   left: 50%;
@@ -422,6 +442,10 @@ watch([editing, activeTabId], () => {
     border-radius: var(--radius-control);
     background: var(--color-surface);
 
+    &--preview {
+      grid-template-columns: 2fr 1fr 1fr;
+    }
+
     > button {
       min-width: 0;
       padding-inline: var(--spacing-sp1);
@@ -429,16 +453,6 @@ watch([editing, activeTabId], () => {
   }
   .shell:has(.shell__actions) .configuration-message {
     bottom: calc(var(--edit-toolbar-height) + var(--spacing-sp4));
-  }
-  .configuration-editor {
-    top: auto;
-    right: var(--spacing-sp2);
-    bottom: calc(var(--edit-toolbar-height) + var(--spacing-sp4));
-    width: calc(100% - var(--spacing-sp4));
-    max-height: min(
-      65svh,
-      calc(100svh - var(--edit-toolbar-height) - var(--spacing-sp8))
-    );
   }
 }
 </style>
