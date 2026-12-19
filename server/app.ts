@@ -12,6 +12,7 @@ import {
 import {
   ConfigurationResponseSchema,
   getConfiguredFeeds,
+  maximumSaveConfigurationBytes,
   SaveConfigurationSchema,
   tabPagePath,
 } from "../shared/configuration.ts";
@@ -27,6 +28,7 @@ import {
   ConfigurationUnavailableError,
   createConfigurationStore,
 } from "./configuration.ts";
+import { ConfigurationSizeError } from "./configurationFiles.ts";
 import { createFeedService } from "./feeds.ts";
 import { loadStaticAssets } from "./static.ts";
 
@@ -145,6 +147,7 @@ export async function createApp(config: ServerConfig) {
   app.put(
     "/api/configuration",
     {
+      bodyLimit: maximumSaveConfigurationBytes,
       schema: {
         body: SaveConfigurationSchema,
         response: { 200: ConfigurationResponseSchema },
@@ -390,6 +393,7 @@ export async function createApp(config: ServerConfig) {
   app.setErrorHandler(async (error, _request, reply) => {
     if (
       error instanceof ConfigurationConflictError ||
+      error instanceof ConfigurationSizeError ||
       error instanceof ConfigurationUnavailableError
     ) {
       return reply.code(error.statusCode).send({ error: error.message });

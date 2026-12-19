@@ -24,6 +24,10 @@ const titleSchema = Type.String({
   pattern: displayNamePattern,
 });
 
+export const maximumConfigurationFileBytes = 256 * 1024;
+export const maximumConfigurationBytes = 1024 * 1024;
+export const maximumSaveConfigurationBytes = 4 * maximumConfigurationBytes;
+export const maximumTabs = 32;
 export const gridColumns = 12;
 export const maximumGridRows = 192;
 
@@ -150,7 +154,7 @@ export const ConfigurationSchema = Type.Object(
     title: titleSchema,
     theme: Type.Optional(ThemeSchema),
     widgetTransparency: Type.Optional(TransparencySchema),
-    tabs: Type.Array(TabSchema, { minItems: 1, maxItems: 32 }),
+    tabs: Type.Array(TabSchema, { minItems: 1, maxItems: maximumTabs }),
     feeds: Type.Optional(
       Type.Array(FeedSourceSchema, { maxItems: maximumFeedSources }),
     ),

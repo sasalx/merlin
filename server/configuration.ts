@@ -1,8 +1,17 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { mkdir, open, rename, unlink, writeFile } from "node:fs/promises";
+import {
+  link,
+  lstat,
+  mkdir,
+  open,
+  rename,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
-import { isMap, isSeq, parseDocument, stringify, type YAMLSeq } from "yaml";
+import { isDeepStrictEqual } from "node:util";
+import { isMap, isSeq, stringify, type YAMLSeq } from "yaml";
 
 import {
   type Configuration,
@@ -11,8 +20,15 @@ import {
   type SaveConfiguration,
 } from "../shared/configuration.ts";
 import { createBackgroundStore } from "./backgroundStore.ts";
+import {
+  generatedTabFilename,
+  readConfigurationFiles,
+  readDocument,
+  splitConfigurationFiles,
+} from "./configurationFiles.ts";
 
-const maximumBytes = 16 * 1024;
+export { parseConfiguration } from "./configurationFiles.ts";
+
 const defaultConfiguration: Configuration = {
   version: 2,
   title: "Merlin",
@@ -28,133 +44,161 @@ export class ConfigurationConflictError extends Error {
 
 export class ConfigurationUnavailableError extends Error {
   statusCode = 503;
-  constructor() {
-    super(
-      "Cannot save while config.yaml is missing or invalid. Fix the file and reload.",
-    );
-  }
-}
-
-function readDocument(source: string) {
-  if (Buffer.byteLength(source, "utf8") > maximumBytes) {
-    throw new Error("Configuration exceeds the 16 KiB limit.");
-  }
-
-  const yamlDocument = parseDocument(source, {
-    version: "1.2",
-    schema: "core",
-    uniqueKeys: true,
-    stringKeys: true,
-    prettyErrors: false,
-  });
-
-  if (
-    yamlDocument.errors.length ||
-    yamlDocument.warnings.length ||
-    yamlDocument.directives.yaml.version !== "1.2"
+  constructor(
+    message = "Cannot save while config.yaml or a tab file is missing or invalid. Fix the file and reload.",
   ) {
-    throw new Error(
-      "Configuration must be a single valid YAML 1.2 document without custom tags.",
-    );
+    super(message);
   }
-  return yamlDocument;
 }
 
-export function parseConfiguration(source: string): Configuration {
-  const configuration: unknown = readDocument(source).toJS({
-    maxAliasCount: 0,
+function serializeConfiguration(
+  source: string,
+  configuration: Configuration,
+): string {
+  // Reuse tab nodes by ID so their comments follow renames and reordering.
+  const document = readDocument(source);
+  const oldTabs = document.get("tabs", true);
+  const tabs: YAMLSeq = document.createNode(configuration.tabs);
+
+  if (isSeq(oldTabs)) {
+    for (const [index, tab] of configuration.tabs.entries()) {
+      const existing = oldTabs.items.find(
+        (node) => isMap(node) && node.get("id") === tab.id,
+      );
+
+      if (isMap(existing)) {
+        existing.set("name", tab.name);
+        if (tab.backgroundId !== undefined) {
+          existing.set("backgroundId", tab.backgroundId);
+        } else {
+          existing.delete("backgroundId");
+        }
+        if (tab.widgets !== undefined) {
+          existing.set("widgets", document.createNode(tab.widgets));
+        } else {
+          existing.delete("widgets");
+        }
+        tabs.items[index] = existing;
+      }
+    }
+    if (oldTabs.commentBefore !== undefined) {
+      tabs.commentBefore = oldTabs.commentBefore;
+    }
+    if (oldTabs.comment !== undefined) {
+      tabs.comment = oldTabs.comment;
+    }
+  }
+  document.set("version", configuration.version);
+  document.set("title", configuration.title);
+  document.set("tabs", tabs);
+  for (const key of ["theme", "widgetTransparency", "feeds"] as const) {
+    const value = configuration[key];
+
+    if (value !== undefined) {
+      document.set(key, document.createNode(value));
+    } else {
+      document.delete(key);
+    }
+  }
+  return document.toString();
+}
+
+async function syncDirectory(path: string): Promise<void> {
+  const directory = await open(path, constants.O_RDONLY);
+
+  try {
+    await directory.sync();
+  } finally {
+    await directory.close();
+  }
+}
+
+async function removeFileIfPresent(path: string): Promise<void> {
+  await unlink(path).catch((error: unknown) => {
+    if (!isMissingFile(error)) {
+      throw error;
+    }
   });
-
-  if (!isValidConfiguration(configuration)) {
-    throw new Error(
-      "Configuration requires version: 2, a title and 1–32 tabs with unique IDs and name-based URLs (api/assets are reserved).",
-    );
-  }
-  return configuration;
 }
 
-function revisionOf(source: string): string {
-  return createHash("sha256").update(source).digest("hex");
+function isMissingFile(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
 
 export async function createConfigurationStore(dataDir: string) {
   await mkdir(dataDir, { recursive: true, mode: 0o700 });
 
   const filePath = join(dataDir, "config.yaml");
+  const tabsDirectory = join(dataDir, "tabs");
   const backgrounds = await createBackgroundStore(dataDir);
 
-  try {
-    await writeFile(
-      filePath,
-      "# Shared homepage settings.\n" + stringify(defaultConfiguration),
-      { flag: "wx", mode: 0o600 },
-    );
-  } catch (error) {
-    if (!(
-      error instanceof Error &&
-      "code" in error &&
-      error.code === "EEXIST"
-    )) {
-      throw new Error("Could not create config.yaml in DATA_DIR.", {
-        cause: error,
-      });
-    }
+  await mkdir(tabsDirectory, { recursive: true, mode: 0o700 });
+  if (!(await lstat(tabsDirectory)).isDirectory()) {
+    throw new Error("Tab files must be stored in a regular directory.");
   }
 
-  async function readSource(): Promise<string> {
-    const file = await open(
-      filePath,
-      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+  const readFiles = (path = filePath) =>
+    readConfigurationFiles(path, tabsDirectory);
+
+  const coreExists = await lstat(filePath).then(
+    () => true,
+    (error: unknown) => {
+      if (!isMissingFile(error)) {
+        throw error;
+      }
+      return false;
+    },
+  );
+
+  if (!coreExists) {
+    const { core, newFiles } = splitConfigurationFiles(
+      "# Shared homepage settings.\n" + stringify(defaultConfiguration),
     );
+    const options = { flag: "wx", mode: 0o600, flush: true } as const;
+    const temporaryPath = join(dataDir, `.config-${randomUUID()}.tmp`);
+    const createdTabPaths: string[] = [];
+    let published = false;
 
     try {
-      const stat = await file.stat();
+      for (const { filename, source } of newFiles) {
+        const path = join(tabsDirectory, filename);
 
-      if (!stat.isFile() || stat.size > maximumBytes) {
-        throw new Error(
-          "config.yaml must be a regular file no larger than 16 KiB.",
-        );
+        createdTabPaths.push(path);
+        await writeFile(path, source, options);
       }
-
-      const buffer = Buffer.alloc(maximumBytes + 1);
-      let totalBytes = 0;
-
-      while (totalBytes < buffer.length) {
-        const { bytesRead } = await file.read(
-          buffer,
-          totalBytes,
-          buffer.length - totalBytes,
-          null,
-        );
-
-        if (!bytesRead) {
-          break;
+      await syncDirectory(tabsDirectory);
+      await writeFile(temporaryPath, core, options);
+      try {
+        await link(temporaryPath, filePath);
+        published = true;
+        await syncDirectory(dataDir);
+      } catch (error) {
+        if (!(
+          error instanceof Error &&
+          "code" in error &&
+          error.code === "EEXIST"
+        )) {
+          throw error;
         }
-        totalBytes += bytesRead;
       }
-      if (totalBytes > maximumBytes) {
-        throw new Error("Configuration exceeds the 16 KiB limit.");
-      }
-      return new TextDecoder("utf-8", { fatal: true }).decode(
-        buffer.subarray(0, totalBytes),
-      );
     } finally {
-      await file.close();
+      await removeFileIfPresent(temporaryPath);
+      if (!published) {
+        await Promise.all(createdTabPaths.map(removeFileIfPresent));
+      }
     }
   }
 
-  function snapshot(source: string): ConfigurationResponse {
-    return {
-      configuration: parseConfiguration(source),
-      revision: revisionOf(source),
-      warning: null,
-    };
+  async function readSnapshot(path = filePath): Promise<ConfigurationResponse> {
+    const { configuration, revision } = await readFiles(path);
+
+    return { configuration, revision, warning: null };
   }
 
   let lastValid: ConfigurationResponse;
 
   try {
-    lastValid = snapshot(await readSource());
+    lastValid = await readSnapshot();
   } catch (error) {
     throw new Error(
       "Cannot load config.yaml. Fix the YAML before starting Merlin.",
@@ -181,7 +225,7 @@ export async function createConfigurationStore(dataDir: string) {
         let configuration: Configuration;
 
         try {
-          configuration = parseConfiguration(await readSource());
+          configuration = (await readFiles()).configuration;
         } catch {
           return;
         }
@@ -194,13 +238,13 @@ export async function createConfigurationStore(dataDir: string) {
     load(): Promise<ConfigurationResponse> {
       return serialize(async () => {
         try {
-          lastValid = snapshot(await readSource());
+          lastValid = await readSnapshot();
           return lastValid;
         } catch {
           return {
             ...lastValid,
             warning:
-              "Could not load config.yaml. Using the last valid configuration; fix the file and refresh.",
+              "Could not load config.yaml or a tab file. Using the last valid configuration; fix the file and refresh.",
           };
         }
       });
@@ -214,121 +258,99 @@ export async function createConfigurationStore(dataDir: string) {
           );
         }
 
-        let source: string;
+        let current: Awaited<ReturnType<typeof readFiles>>;
 
         try {
-          source = await readSource();
-          parseConfiguration(source);
+          current = await readFiles();
         } catch {
           throw new ConfigurationUnavailableError();
         }
-        if (revisionOf(source) !== update.revision) {
+        if (current.revision !== update.revision) {
           throw new ConfigurationConflictError();
         }
-        await backgrounds.validateBackgroundReferences(update.configuration);
 
-        // Modify the YAML document so existing comments survive. Reuse tab nodes
-        // by ID so their comments follow them when tabs are renamed/reordered.
-        const yamlDocument = readDocument(source);
-        const oldTabs = yamlDocument.get("tabs", true);
-        const tabs: YAMLSeq = yamlDocument.createNode(
-          update.configuration.tabs,
-        );
-
-        if (isSeq(oldTabs)) {
-          for (const [index, tab] of update.configuration.tabs.entries()) {
-            const existing = oldTabs.items.find(
-              (node) => isMap(node) && node.get("id") === tab.id,
-            );
-
-            if (isMap(existing)) {
-              existing.set("name", tab.name);
-              if (tab.backgroundId !== undefined) {
-                existing.set("backgroundId", tab.backgroundId);
-              } else {
-                existing.delete("backgroundId");
-              }
-              if (tab.widgets !== undefined) {
-                existing.set("widgets", yamlDocument.createNode(tab.widgets));
-              } else {
-                existing.delete("widgets");
-              }
-              tabs.items[index] = existing;
-            }
-          }
-          if (oldTabs.commentBefore !== undefined) {
-            tabs.commentBefore = oldTabs.commentBefore;
-          }
-          if (oldTabs.comment !== undefined) {
-            tabs.comment = oldTabs.comment;
-          }
-        }
-        yamlDocument.set("version", 2);
-        yamlDocument.set("title", update.configuration.title);
-        yamlDocument.set("tabs", tabs);
-        if (update.configuration.theme !== undefined) {
-          yamlDocument.set(
-            "theme",
-            yamlDocument.createNode(update.configuration.theme),
-          );
-        } else {
-          yamlDocument.delete("theme");
-        }
-        if (update.configuration.widgetTransparency !== undefined) {
-          yamlDocument.set(
-            "widgetTransparency",
-            update.configuration.widgetTransparency,
-          );
-        } else {
-          yamlDocument.delete("widgetTransparency");
-        }
-        if (update.configuration.feeds !== undefined) {
-          yamlDocument.set(
-            "feeds",
-            yamlDocument.createNode(update.configuration.feeds),
-          );
-        } else {
-          yamlDocument.delete("feeds");
-        }
-
-        const nextSource = yamlDocument.toString();
-        const result = snapshot(nextSource);
         const temporaryPath = join(dataDir, `.config-${randomUUID()}.tmp`);
+        const createdTabPaths: string[] = [];
+        let published = false;
 
         try {
+          const configuration = update.configuration;
+
+          await backgrounds.validateBackgroundReferences(configuration);
+
+          const source = isDeepStrictEqual(current.configuration, configuration)
+            ? current.source
+            : serializeConfiguration(current.source, configuration);
+          const files = splitConfigurationFiles(source, current);
+
+          for (const { filename, source } of files.newFiles) {
+            const path = join(tabsDirectory, filename);
+            const tabFile = await open(path, "wx", 0o600);
+
+            createdTabPaths.push(path);
+            try {
+              await tabFile.writeFile(source, "utf8");
+              await tabFile.sync();
+            } finally {
+              await tabFile.close();
+            }
+          }
+          if (createdTabPaths.length) {
+            await syncDirectory(tabsDirectory);
+          }
+
           const temporary = await open(temporaryPath, "wx", 0o600);
 
           try {
-            await temporary.writeFile(nextSource, "utf8");
+            await temporary.writeFile(files.core, "utf8");
             await temporary.sync();
           } finally {
             await temporary.close();
           }
-          // Catch manual edits made while preparing the replacement.
-          if (revisionOf(await readSource()) !== update.revision) {
+
+          const prepared = await readFiles(temporaryPath);
+
+          if (!isDeepStrictEqual(prepared.configuration, configuration)) {
+            throw new Error("The prepared tab files do not match the draft.");
+          }
+
+          const result: ConfigurationResponse = {
+            configuration: prepared.configuration,
+            revision: prepared.revision,
+            warning: null,
+          };
+
+          // Publish only after both the old revision and the new linked files are verified.
+          const latest = await readFiles().catch(() => undefined);
+
+          if (latest?.revision !== update.revision) {
             throw new ConfigurationConflictError();
           }
           await rename(temporaryPath, filePath);
+          published = true;
           lastValid = result;
+          await syncDirectory(dataDir);
 
-          const directory = await open(dataDir, constants.O_RDONLY);
+          const retained = new Set(
+            [...files.tabFiles.values()].map(({ filename }) => filename),
+          );
 
-          try {
-            await directory.sync();
-          } finally {
-            await directory.close();
+          for (const { filename } of current.tabFiles.values()) {
+            if (
+              generatedTabFilename.test(filename) &&
+              !retained.has(filename)
+            ) {
+              await removeFileIfPresent(join(tabsDirectory, filename)).catch(
+                () => undefined,
+              );
+            }
           }
           return result;
         } finally {
-          await unlink(temporaryPath).catch((error: unknown) => {
-            if (!(
-              error instanceof Error &&
-              "code" in error &&
-              error.code === "ENOENT"
-            )) {
-              throw error;
-            }
-          });
+          await removeFileIfPresent(temporaryPath);
+          if (!published) {
+            await Promise.all(createdTabPaths.map(removeFileIfPresent));
+          }
         }
       });
     },

@@ -86,6 +86,11 @@ export async function saveConfiguration(
     redirect: "error",
   });
 
+  if (response.status === 413) {
+    throw new Error(
+      "The configuration exceeds the 1 MiB total or 256 KiB per-file limit.",
+    );
+  }
   if (response.status === 409) {
     throw new Error(
       "Settings changed elsewhere. Cancel and reload before saving again.",

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { stringify } from "yaml";
 
+import { maximumConfigurationFileBytes } from "../shared/configuration.ts";
 import {
   createConfigurationStore,
   parseConfiguration,
@@ -43,7 +44,6 @@ describe("YAML configuration validation", () => {
     "version: &version 1\ntitle: *version",
     "version: 2\ntitle: &title [*title]",
     `version: 2\ntitle: ${"[".repeat(2000)}1${"]".repeat(2000)}`,
-    `# ${"a".repeat(16 * 1024)}\nversion: 2\ntitle: Merlin`,
     "version: 2\ntitle: Merlin\n__proto__: { polluted: true }",
   ])("rejects invalid or unsafe YAML: %j", (source) => {
     expect(() => parseConfiguration(source)).toThrow();
@@ -142,7 +142,7 @@ describe("Configuration file lifecycle", () => {
   it("rejects oversized files and invalid UTF-8 while retaining valid settings", async () => {
     const store = await createConfigurationStore(directory);
 
-    await writeFile(filePath, Buffer.alloc(16 * 1024 + 1));
+    await writeFile(filePath, Buffer.alloc(maximumConfigurationFileBytes + 1));
     expect((await store.load()).warning).not.toBeNull();
     await writeFile(filePath, Buffer.from([0xff]));
     expect((await store.load()).warning).not.toBeNull();

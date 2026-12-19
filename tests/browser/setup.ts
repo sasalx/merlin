@@ -1,12 +1,13 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 import { remote } from "webdriverio";
-import { parse, stringify } from "yaml";
 
 import { createApp } from "../../server/app.ts";
+import { readConfigurationFiles } from "../../server/configurationFiles.ts";
 import type { Configuration } from "../../shared/configuration.ts";
+import { writeConfigurationFixture } from "../configurationFixture.ts";
 
 export const origin = "http://127.0.0.1:4187";
 export const headless = process.env.BROWSER_HEADLESS !== "0";
@@ -34,7 +35,7 @@ export function setupBrowserTests(
 
   beforeAll(async () => {
     directory = await mkdtemp(join(tmpdir(), "merlin-browser-"));
-    await writeFile(join(directory, "config.yaml"), stringify(fixture));
+    await writeConfigurationFixture(directory, fixture);
     app = await createApp({
       host: "127.0.0.1",
       port: 4187,
@@ -80,7 +81,7 @@ export function setupBrowserTests(
 
   beforeEach(async () => {
     await browser.mockRestoreAll();
-    await writeFile(join(directory!, "config.yaml"), stringify(fixture));
+    await writeConfigurationFixture(directory!, fixture);
     await resizeBrowserViewport(1440, 900);
     await browser.url(origin);
     await browser.$("aria/Edit homepage").waitForEnabled();
@@ -123,7 +124,7 @@ export async function resizeBrowserViewport(
 export async function loadBrowserConfiguration(
   configuration: Configuration,
 ): Promise<void> {
-  await writeFile(join(directory!, "config.yaml"), stringify(configuration));
+  await writeConfigurationFixture(directory!, configuration);
   await browser.url(origin);
   await browser.$("aria/Edit homepage").waitForEnabled();
 }
@@ -136,7 +137,10 @@ export async function saveAndReloadHomepage(): Promise<void> {
 }
 
 export async function readSavedBrowserConfiguration(): Promise<Configuration> {
-  return parse(
-    await readFile(join(directory!, "config.yaml"), "utf8"),
-  ) as Configuration;
+  return (
+    await readConfigurationFiles(
+      join(directory!, "config.yaml"),
+      join(directory!, "tabs"),
+    )
+  ).configuration;
 }

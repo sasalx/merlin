@@ -4,6 +4,7 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { maximumSaveConfigurationBytes } from "../shared/configuration.ts";
 import { createApp } from "./app.ts";
 
 describe("Production HTTP boundary", () => {
@@ -613,7 +614,10 @@ describe("Production HTTP boundary", () => {
       headers: saveHeaders,
       payload: {
         revision: loaded.revision,
-        configuration: { ...loaded.configuration, title: "a".repeat(20000) },
+        configuration: {
+          ...loaded.configuration,
+          title: "a".repeat(maximumSaveConfigurationBytes),
+        },
       },
     });
 

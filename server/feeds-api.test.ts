@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +6,10 @@ import { stringify } from "yaml";
 
 import type { Configuration } from "../shared/configuration.ts";
 import { createApp } from "./app.ts";
-import { parseConfiguration } from "./configuration.ts";
+import {
+  parseConfiguration,
+  readConfigurationFiles,
+} from "./configurationFiles.ts";
 import { fetchPublicResource } from "./publicHttp.ts";
 
 vi.mock("./publicHttp.ts", () => ({ fetchPublicResource: vi.fn() }));
@@ -138,9 +141,12 @@ describe("Configured feed API", () => {
     ).toEqual(response.json());
     expect(fetchPublicResource).toHaveBeenCalledOnce();
     expect(
-      parseConfiguration(
-        await readFile(join(directory, "data", "config.yaml"), "utf8"),
-      ).tabs[0]?.widgets?.[0],
+      (
+        await readConfigurationFiles(
+          join(directory, "data", "config.yaml"),
+          join(directory, "data", "tabs"),
+        )
+      ).configuration.tabs[0]?.widgets?.[0],
     ).toHaveProperty("sources.1", {
       id: "rss-source-second",
       url: "https://news.example/feed",
@@ -259,9 +265,12 @@ describe("Configured feed API", () => {
     ).toBe(200);
 
     expect(
-      parseConfiguration(
-        await readFile(join(directory, "data", "config.yaml"), "utf8"),
-      ).feeds,
+      (
+        await readConfigurationFiles(
+          join(directory, "data", "config.yaml"),
+          join(directory, "data", "tabs"),
+        )
+      ).configuration.feeds,
     ).toEqual(configuration.feeds);
 
     await writeFile(

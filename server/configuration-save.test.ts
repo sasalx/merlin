@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { stringify } from "yaml";
+import { parse, stringify } from "yaml";
 
 import {
   type Configuration,
@@ -390,6 +390,54 @@ describe("Revision-safe configuration writes", () => {
     const restarted = await createConfigurationStore(directory);
 
     expect((await restarted.load()).configuration).toEqual(reordered);
+  });
+
+  it("keeps separate widget files and detects manual tab edits before committing", async () => {
+    const store = await createConfigurationStore(directory);
+    const initial = await store.load();
+    const saved = await store.save({
+      configuration: {
+        ...configuration,
+        tabs: [
+          { id: "home", name: "Home", widgets: [] },
+          { id: "work", name: "Work", widgets: [] },
+        ],
+      },
+      revision: initial.revision,
+    });
+    const core = parse(await readFile(filePath, "utf8"));
+    const homeFile = join(directory, "tabs", core.tabs[0].widgetsFile);
+    const workFile = join(directory, "tabs", core.tabs[1].widgetsFile);
+
+    expect(core.tabs[0].widgetsFile).not.toBe(core.tabs[1].widgetsFile);
+    expect(core.tabs[0].widgets).toBeUndefined();
+    expect(parse(await readFile(homeFile, "utf8"))).toEqual({ widgets: [] });
+    expect(parse(await readFile(workFile, "utf8"))).toEqual({ widgets: [] });
+
+    const edited = "# Manually edited\nwidgets: []\n";
+
+    await writeFile(workFile, edited);
+    await expect(
+      store.save({
+        configuration: saved.configuration,
+        revision: saved.revision,
+      }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+
+    const fresh = await store.load();
+
+    await store.save({
+      configuration: { ...fresh.configuration, title: "Updated title" },
+      revision: fresh.revision,
+    });
+    expect(parse(await readFile(filePath, "utf8")).tabs).toEqual(core.tabs);
+    expect(await readFile(workFile, "utf8")).toBe(edited);
+
+    await rm(workFile);
+    expect(await store.load()).toMatchObject({
+      warning: expect.stringContaining("tab file"),
+      configuration: { title: "Updated title" },
+    });
   });
 
   it("allows exactly one of two concurrent saves from the same revision", async () => {

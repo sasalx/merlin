@@ -11,6 +11,7 @@ import {
   vi,
 } from "vitest";
 
+import { writeConfigurationFixture } from "../tests/configurationFixture.ts";
 import { createApp } from "./app.ts";
 import { fetchAutocompleteSuggestions } from "./autocomplete.ts";
 
@@ -54,38 +55,35 @@ beforeAll(async () => {
     "<!doctype html><title>Merlin</title>",
   );
 
-  await writeFile(
-    join(directory, "data/config.yaml"),
-    JSON.stringify({
-      version: 2,
-      title: "Merlin",
-      tabs: [
-        {
-          id: "home",
-          name: "Home",
-          widgets: [
-            {
-              id: "search-test",
-              type: "search",
-              title: "Search",
-              placeholder: "Search",
-              engine: "google",
-              bangs: [],
-              layout: { x: 0, y: 0, w: 6, h: 2 },
-              engines: [
-                {
-                  id: "google",
-                  name: "Google",
-                  urlTemplate: "https://google.com/search?q={query}",
-                  suggestionUrlTemplate: "https://provider.example/?q={query}",
-                },
-              ],
-            },
-          ],
-        },
-      ],
-    }),
-  );
+  await writeConfigurationFixture(join(directory, "data"), {
+    version: 2,
+    title: "Merlin",
+    tabs: [
+      {
+        id: "home",
+        name: "Home",
+        widgets: [
+          {
+            id: "search-test",
+            type: "search",
+            title: "Search",
+            placeholder: "Search",
+            engine: "google",
+            bangs: [],
+            layout: { x: 0, y: 0, w: 6, h: 2 },
+            engines: [
+              {
+                id: "google",
+                name: "Google",
+                urlTemplate: "https://google.com/search?q={query}",
+                suggestionUrlTemplate: "https://provider.example/?q={query}",
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
 
   app = await createApp({
     host: "127.0.0.1",
