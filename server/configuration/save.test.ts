@@ -12,17 +12,15 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parse, stringify } from "yaml";
 
+import { parseConfiguration } from "./files.ts";
+import { createConfigurationStore } from "./store.ts";
 import {
   type Configuration,
   isValidConfiguration,
   isValidGridLayout,
   tabPagePath,
-} from "../shared/configuration.ts";
-import { defaultSearchEngines } from "../shared/search.ts";
-import {
-  createConfigurationStore,
-  parseConfiguration,
-} from "./configuration.ts";
+} from "#shared/configuration";
+import { defaultSearchEngines } from "#shared/search";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const original = await importOriginal<typeof import("node:fs/promises")>();

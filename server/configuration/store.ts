@@ -14,20 +14,18 @@ import { isDeepStrictEqual } from "node:util";
 import { isMap, isSeq, stringify, type YAMLSeq } from "yaml";
 
 import {
-  type Configuration,
-  type ConfigurationResponse,
-  isValidConfiguration,
-  type SaveConfiguration,
-} from "../shared/configuration.ts";
-import { createBackgroundStore } from "./backgroundStore.ts";
-import {
   generatedTabFilename,
   readConfigurationFiles,
   readDocument,
   splitConfigurationFiles,
-} from "./configurationFiles.ts";
-
-export { parseConfiguration } from "./configurationFiles.ts";
+} from "./files.ts";
+import { createBackgroundStore } from "#server/backgrounds/store";
+import {
+  type Configuration,
+  type ConfigurationResponse,
+  isValidConfiguration,
+  type SaveConfiguration,
+} from "#shared/configuration";
 
 const defaultConfiguration: Configuration = {
   version: 2,

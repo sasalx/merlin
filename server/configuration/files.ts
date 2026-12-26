@@ -15,7 +15,7 @@ import {
   maximumConfigurationFileBytes,
   maximumTabs,
   TabSchema,
-} from "../shared/configuration.ts";
+} from "#shared/configuration";
 
 const storedTabProperties = Type.Omit(TabSchema, ["widgets"]).properties;
 const CoreConfigurationSchema = Type.Object(

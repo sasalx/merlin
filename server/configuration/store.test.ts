@@ -4,11 +4,9 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { stringify } from "yaml";
 
-import { maximumConfigurationFileBytes } from "../shared/configuration.ts";
-import {
-  createConfigurationStore,
-  parseConfiguration,
-} from "./configuration.ts";
+import { parseConfiguration } from "./files.ts";
+import { createConfigurationStore } from "./store.ts";
+import { maximumConfigurationFileBytes } from "#shared/configuration";
 
 describe("YAML configuration validation", () => {
   it("reads comments and round-trips valid Unicode settings", () => {

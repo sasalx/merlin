@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { parseFeed } from "./feedParser.ts";
-import { fetchPublicResource } from "./publicHttp.ts";
+import { parseFeed } from "./parser.ts";
+import { fetchPublicResource } from "#server/http/publicHttp";
 
 describe("Public feed network integration", () => {
   it.skipIf(process.env.MERLIN_PUBLIC_FEED_SMOKE !== "1")(

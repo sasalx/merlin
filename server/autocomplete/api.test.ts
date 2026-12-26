@@ -11,11 +11,11 @@ import {
   vi,
 } from "vitest";
 
-import { writeConfigurationFixture } from "../tests/configurationFixture.ts";
-import { createApp } from "./app.ts";
-import { fetchAutocompleteSuggestions } from "./autocomplete.ts";
+import { fetchAutocompleteSuggestions } from "./suggestions.ts";
+import { createApp } from "#server/app";
+import { writeConfigurationFixture } from "#tests/configurationFixture";
 
-vi.mock("./autocomplete.ts", () => ({ fetchAutocompleteSuggestions: vi.fn() }));
+vi.mock("./suggestions.ts", () => ({ fetchAutocompleteSuggestions: vi.fn() }));
 
 const origin = "http://merlin.test:3000";
 const headers = { host: "merlin.test:3000", origin };

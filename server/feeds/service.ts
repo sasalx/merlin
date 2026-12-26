@@ -1,6 +1,6 @@
-import type { FeedSnapshot, FeedSource } from "../shared/feeds.ts";
-import { parseFeed } from "./feedParser.ts";
-import { fetchPublicResource } from "./publicHttp.ts";
+import { parseFeed } from "./parser.ts";
+import { fetchPublicResource } from "#server/http/publicHttp";
+import type { FeedSnapshot, FeedSource } from "#shared/feeds";
 
 interface FeedCacheEntry {
   url: string;

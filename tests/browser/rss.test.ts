@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import * as feedTransport from "../../server/publicHttp.ts";
-import type { FeedSnapshot } from "../../shared/feeds.ts";
 import {
   createRssWidgetFixture,
   createSearchWidgetFixture,
@@ -17,6 +15,8 @@ import {
   saveAndReloadHomepage,
   setupBrowserTests,
 } from "./setup.ts";
+import * as feedTransport from "#server/http/publicHttp";
+import type { FeedSnapshot } from "#shared/feeds";
 
 const publishedAt = new Date(
   Math.floor(Date.now() / 1000) * 1000 - (6 * 60 + 5) * 60000,

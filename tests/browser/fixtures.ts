@@ -1,10 +1,10 @@
+import { origin } from "./setup.ts";
 import type {
   Configuration,
   RssWidget,
   SearchWidget,
   Widget,
-} from "../../shared/configuration.ts";
-import { origin } from "./setup.ts";
+} from "#shared/configuration";
 
 export function createSearchWidgetFixture(
   settings: Partial<SearchWidget> = {},

@@ -10,8 +10,8 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 
-import { backgroundIdPattern } from "../shared/backgrounds.ts";
-import type { Configuration } from "../shared/configuration.ts";
+import { backgroundIdPattern } from "#shared/backgrounds";
+import type { Configuration } from "#shared/configuration";
 
 const backgroundId = new RegExp(backgroundIdPattern);
 const maximumStoredImages = 64;

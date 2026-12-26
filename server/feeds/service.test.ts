@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createFeedService } from "./feeds.ts";
-import { fetchPublicResource } from "./publicHttp.ts";
+import { createFeedService } from "./service.ts";
+import { fetchPublicResource } from "#server/http/publicHttp";
 
-vi.mock("./publicHttp.ts", () => ({ fetchPublicResource: vi.fn() }));
+vi.mock("#server/http/publicHttp", () => ({ fetchPublicResource: vi.fn() }));
 
 const response = {
   body: Buffer.from(

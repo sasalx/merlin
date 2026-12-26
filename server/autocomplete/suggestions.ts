@@ -1,4 +1,4 @@
-import { fetchPublicResource } from "./publicHttp.ts";
+import { fetchPublicResource } from "#server/http/publicHttp";
 
 export function parseAutocompleteSuggestions(value: unknown): string[] {
   if (!Array.isArray(value)) {

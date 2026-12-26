@@ -3,7 +3,7 @@ import { decodeHTMLStrict } from "entities";
 import { XMLParser } from "fast-xml-parser";
 import { SyntaxValidator } from "fast-xml-validator";
 
-import type { FeedItem } from "../shared/feeds.ts";
+import type { FeedItem } from "#shared/feeds";
 
 type XmlNode = Record<string, unknown>;
 

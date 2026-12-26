@@ -4,8 +4,8 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { maximumSaveConfigurationBytes } from "../shared/configuration.ts";
 import { createApp } from "./app.ts";
+import { maximumSaveConfigurationBytes } from "#shared/configuration";
 
 describe("Production HTTP boundary", () => {
   let directory: string;

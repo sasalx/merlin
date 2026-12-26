@@ -4,15 +4,15 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stringify } from "yaml";
 
-import type { Configuration } from "../shared/configuration.ts";
-import { createApp } from "./app.ts";
+import { createApp } from "#server/app";
 import {
   parseConfiguration,
   readConfigurationFiles,
-} from "./configurationFiles.ts";
-import { fetchPublicResource } from "./publicHttp.ts";
+} from "#server/configuration/files";
+import { fetchPublicResource } from "#server/http/publicHttp";
+import type { Configuration } from "#shared/configuration";
 
-vi.mock("./publicHttp.ts", () => ({ fetchPublicResource: vi.fn() }));
+vi.mock("#server/http/publicHttp", () => ({ fetchPublicResource: vi.fn() }));
 
 const headers = {
   host: "homepage.test:3000",

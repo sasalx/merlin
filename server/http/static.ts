@@ -1,6 +1,9 @@
 import { lstat, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import type { ServerApp } from "./types.ts";
+import { type ConfigurationResponse, tabPagePath } from "#shared/configuration";
+
 interface StaticAsset {
   body: Buffer;
   contentType: string;
@@ -8,7 +11,7 @@ interface StaticAsset {
 }
 
 // Only built entry points and hashed JS/CSS are exposed. Request paths are never
-// passed to the filesystem. app.ts also serves this HTML for known tab routes;
+// passed to the filesystem. The router also serves this HTML for known tab routes;
 // there is no general SPA fallback or data-directory mount.
 export async function loadStaticAssets(
   clientDir: string,
@@ -78,4 +81,34 @@ export async function loadStaticAssets(
   }
 
   return assets;
+}
+
+export function registerStaticRoutes(
+  app: ServerApp,
+  assets: ReadonlyMap<string, StaticAsset>,
+  loadConfiguration: () => Promise<ConfigurationResponse>,
+): void {
+  app.get("/*", async (request, reply) => {
+    const pathname = request.url.split("?", 1)[0] ?? "";
+    let asset = assets.get(pathname);
+
+    if (!asset && /^\/[^/]+$/.test(pathname)) {
+      const current = await loadConfiguration();
+
+      if (
+        current.configuration.tabs.some(
+          (tab) => tabPagePath(tab.name) === pathname,
+        )
+      ) {
+        asset = assets.get("/");
+      }
+    }
+    if (!asset) {
+      return reply.code(404).send({ error: "Not found." });
+    }
+    return reply
+      .type(asset.contentType)
+      .header("cache-control", asset.cacheControl)
+      .send(asset.body);
+  });
 }

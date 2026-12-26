@@ -4,10 +4,10 @@ import { join, resolve } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 import { remote } from "webdriverio";
 
-import { createApp } from "../../server/app.ts";
-import { readConfigurationFiles } from "../../server/configurationFiles.ts";
-import type { Configuration } from "../../shared/configuration.ts";
-import { writeConfigurationFixture } from "../configurationFixture.ts";
+import { createApp } from "#server/app";
+import { readConfigurationFiles } from "#server/configuration/files";
+import type { Configuration } from "#shared/configuration";
+import { writeConfigurationFixture } from "#tests/configurationFixture";
 
 export const origin = "http://127.0.0.1:4187";
 export const headless = process.env.BROWSER_HEADLESS !== "0";

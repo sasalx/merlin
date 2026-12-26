@@ -1,4 +1,4 @@
-import { maximumBackgroundDimension } from "../shared/backgrounds.ts";
+import { maximumBackgroundDimension } from "#shared/backgrounds";
 
 export function detectBackgroundImageType(image: Buffer) {
   if (image.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) {

@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-import * as autocompleteProvider from "../../server/autocomplete.ts";
 import {
   createSearchWidgetFixture,
   createWidgetConfiguration,
@@ -12,6 +11,7 @@ import {
   saveAndReloadHomepage,
   setupBrowserTests,
 } from "./setup.ts";
+import * as autocompleteProvider from "#server/autocomplete/suggestions";
 
 describe("Search widget in Firefox", () => {
   setupBrowserTests();

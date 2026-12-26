@@ -2,8 +2,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { stringify } from "yaml";
 
-import { splitConfigurationFiles } from "../server/configurationFiles.ts";
-import type { Configuration } from "../shared/configuration.ts";
+import { splitConfigurationFiles } from "#server/configuration/files";
+import type { Configuration } from "#shared/configuration";
 
 export async function writeConfigurationFixture(
   directory: string,

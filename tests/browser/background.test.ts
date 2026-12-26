@@ -4,7 +4,6 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { backgroundImagePath } from "../../shared/backgrounds.ts";
 import {
   browser,
   headless,
@@ -14,6 +13,7 @@ import {
   saveAndReloadHomepage,
   setupBrowserTests,
 } from "./setup.ts";
+import { backgroundImagePath } from "#shared/backgrounds";
 
 describe("Tab backgrounds in Firefox", () => {
   setupBrowserTests();

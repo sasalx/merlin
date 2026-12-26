@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseFeed } from "./feedParser.ts";
+import { parseFeed } from "./parser.ts";
 
 const source = new URL("https://news.example/feed.xml");
 

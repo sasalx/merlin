@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fetchAutocompleteSuggestions,
   parseAutocompleteSuggestions,
-} from "./autocomplete.ts";
-import { isPublicAddress } from "./publicHttp.ts";
+} from "./suggestions.ts";
+import { isPublicAddress } from "#server/http/publicHttp";
 
 const mocks = vi.hoisted(() => ({ lookup: vi.fn(), request: vi.fn() }));
 
