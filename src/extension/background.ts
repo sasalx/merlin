@@ -93,6 +93,11 @@ async function handleExtensionMessage(
     available: false,
     matches: [],
   };
+
+  if (sender.tab?.incognito !== false) {
+    return unavailable;
+  }
+
   const settings = readExtensionSettings(
     await browser.storage.local.get(["homepageUrl", "useAsNewTab"]),
   );
@@ -103,7 +108,7 @@ async function handleExtensionMessage(
       settings.homepageUrl,
       sender.url,
       sender.frameId,
-      sender.tab?.id,
+      sender.tab.id,
     ) ||
     !(await browser.permissions.contains({
       origins: [homepagePermissionPattern(settings.homepageUrl)],

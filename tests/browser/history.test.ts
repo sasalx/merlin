@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -25,7 +26,12 @@ describe("Firefox history extension", () => {
 
     const homepageTab = await browser.getWindowHandle();
 
-    await browser.installExtension("dist/extension");
+    const installation = {
+      extensionData: { type: "path" as const, path: resolve("dist/extension") },
+      "moz:allowPrivateBrowsing": true,
+    };
+
+    await browser.webExtensionInstall(installation);
     await findSettingsPage();
     await browser.switchToWindow(homepageTab);
     await browser.url(origin);
@@ -386,6 +392,95 @@ describe("Firefox history extension", () => {
       await settingsPage
         .$("p=Saved. Reload your homepage to enable history suggestions.")
         .waitForDisplayed();
+    }
+  });
+
+  it("redirects private new tabs and keeps regular history out of them", async () => {
+    await configureHomepage();
+    await seedHistory();
+    await loadHistoryWidget();
+
+    const querySelector = "aria/Web search query";
+    const historyQuery = "!! single-merlin";
+    const regularTab = await browser.getWindowHandle();
+    const regularTabs = new Set(await browser.getWindowHandles());
+
+    await browser.$(querySelector).setValue(historyQuery);
+    await browser.$('a[role="option"]').waitForDisplayed();
+    await settingsPage.$('input[type="checkbox"]').click();
+    await settingsPage.$("button=Save").click();
+    await settingsPage
+      .$("p=Saved. Reload your homepage to enable history suggestions.")
+      .waitForDisplayed();
+
+    try {
+      await browser.setMozContext("chrome");
+      try {
+        for (const selector of [
+          "#PanelUI-menu-button",
+          "#appMenu-new-private-window-button2",
+        ]) {
+          const button = await browser.findElement("css selector", selector);
+
+          await browser.elementClick(
+            button["element-6066-11e4-a52e-4f735466cecf"],
+          );
+        }
+      } finally {
+        await browser.setMozContext("content");
+      }
+
+      let privateTab: string | undefined;
+
+      await browser.waitUntil(async () => {
+        privateTab = (await browser.getWindowHandles()).find(
+          (handle) => !regularTabs.has(handle),
+        );
+        return Boolean(privateTab);
+      });
+      await browser.switchToWindow(privateTab!);
+      await openFirefoxNewTab();
+
+      let redirectedTab: WebdriverIO.BrowsingContext | undefined;
+
+      await browser.waitUntil(async () => {
+        for (const page of await browser.browsingContexts()) {
+          if (
+            !regularTabs.has(page.contextId) &&
+            page.contextId !== privateTab &&
+            new URL(await page.getUrl()).origin === origin
+          ) {
+            redirectedTab = page;
+            return true;
+          }
+        }
+        return false;
+      });
+      await browser.switchToWindow(redirectedTab!.contextId);
+      await browser.setMozContext("chrome");
+      try {
+        const privateWindows = await browser.findElements(
+          "css selector",
+          '#main-window[privatebrowsingmode="temporary"]',
+        );
+
+        expect(privateWindows).toHaveLength(1);
+      } finally {
+        await browser.setMozContext("content");
+      }
+      await browser.$(querySelector).setValue(historyQuery);
+      await browser
+        .$("p=Enable the Merlin extension for history search.")
+        .waitForDisplayed();
+      expect(await browser.$$('a[role="option"]')).toHaveLength(0);
+    } finally {
+      for (const page of await browser.browsingContexts()) {
+        if (!regularTabs.has(page.contextId)) {
+          await page.closeWindow();
+        }
+      }
+      await browser.switchToWindow(regularTab);
+      await configureHomepage();
     }
   });
 });

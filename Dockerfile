@@ -1,4 +1,4 @@
-FROM node:26.13.0-bookworm-slim AS toolchain
+FROM node:26.15.1-bookworm-slim AS toolchain
 WORKDIR /app
 # npm only bootstraps the pinned pnpm executable. Application installs use pnpm.
 RUN npm install --global pnpm@12.15.0
@@ -19,7 +19,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
 RUN pnpm install --prod --frozen-lockfile
 
-FROM node:26.13.0-bookworm-slim AS runtime
+FROM node:26.15.1-bookworm-slim AS runtime
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
