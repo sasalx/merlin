@@ -13,6 +13,7 @@ import {
 } from "./configuration/store.ts";
 import { registerFeedRoutes } from "./feeds/routes.ts";
 import { createFeedService } from "./feeds/service.ts";
+import { localRequestOrigin } from "./http/origin.ts";
 import { loadStaticAssets, registerStaticRoutes } from "./http/static.ts";
 import { getConfiguredFeeds } from "#shared/configuration";
 
@@ -31,7 +32,6 @@ const contentSecurityPolicy = [
 export async function createApp(config: ServerConfig) {
   const assets = await loadStaticAssets(config.clientDir);
   const configurationStore = await createConfigurationStore(config.dataDir);
-  const authority = new URL(config.publicOrigin).host;
   const app = Fastify({
     logger: false,
     trustProxy: false,
@@ -92,13 +92,16 @@ export async function createApp(config: ServerConfig) {
       "cross-origin-resource-policy": "same-origin",
       "cache-control": "no-store",
     });
-    // Compare the actual Host; untrusted forwarded headers never grant access.
+
+    const { host, origin } = request.headers;
+    const expectedOrigin = localRequestOrigin(host);
+    const writeRequest = ["POST", "PUT", "PATCH", "DELETE"].includes(
+      request.method,
+    );
+
     if (
-      request.headers.host !== authority ||
-      (request.headers.origin !== undefined &&
-        request.headers.origin !== config.publicOrigin) ||
-      (["POST", "PUT", "PATCH", "DELETE"].includes(request.method) &&
-        request.headers.origin !== config.publicOrigin) ||
+      !expectedOrigin ||
+      ((origin !== undefined || writeRequest) && origin !== expectedOrigin) ||
       request.headers["sec-fetch-site"] === "cross-site"
     ) {
       return reply.code(403).send({ error: "Forbidden request origin." });

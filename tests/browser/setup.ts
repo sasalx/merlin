@@ -29,6 +29,7 @@ export function setupBrowserTests(
     firefoxPreferences?: Record<string, string | number | boolean>;
     systemAccess?: boolean;
     beforeConfigurationLoad?: () => Promise<void>;
+    clientDir?: string;
   } = {},
 ): void {
   let app: Awaited<ReturnType<typeof createApp>> | undefined;
@@ -39,9 +40,8 @@ export function setupBrowserTests(
     app = await createApp({
       host: "127.0.0.1",
       port: 4187,
-      publicOrigin: origin,
       dataDir: directory,
-      clientDir: resolve("dist/client"),
+      clientDir: resolve(options.clientDir ?? "dist/client"),
     });
     if (options.beforeConfigurationLoad) {
       app.addHook("onRequest", async (request) => {

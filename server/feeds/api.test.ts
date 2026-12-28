@@ -15,8 +15,8 @@ import type { Configuration } from "#shared/configuration";
 vi.mock("#server/http/publicHttp", () => ({ fetchPublicResource: vi.fn() }));
 
 const headers = {
-  host: "homepage.test:3000",
-  origin: "http://homepage.test:3000",
+  host: "127.0.0.1:3000",
+  origin: "http://127.0.0.1:3000",
 };
 let directory: string;
 let app: Awaited<ReturnType<typeof createApp>>;
@@ -65,7 +65,7 @@ beforeEach(async () => {
   app = await createApp({
     host: "127.0.0.1",
     port: 3000,
-    publicOrigin: headers.origin,
+
     clientDir: join(directory, "client"),
     dataDir: join(directory, "data"),
   });

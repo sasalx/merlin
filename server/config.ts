@@ -3,35 +3,11 @@ import { resolve } from "node:path";
 export interface ServerConfig {
   host: string;
   port: number;
-  publicOrigin: string;
   dataDir: string;
   clientDir: string;
 }
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
-  const input = env.PUBLIC_ORIGIN ?? "http://localhost:3000";
-  let url: URL;
-
-  try {
-    url = new URL(input);
-  } catch {
-    throw new Error("PUBLIC_ORIGIN must be an HTTP(S) origin.");
-  }
-
-  if (
-    !["http:", "https:"].includes(url.protocol) ||
-    url.username ||
-    url.password ||
-    url.pathname !== "/" ||
-    url.search ||
-    url.hash ||
-    url.origin === "null"
-  ) {
-    throw new Error(
-      "PUBLIC_ORIGIN must be an HTTP(S) origin without credentials, path, query, or fragment.",
-    );
-  }
-
   const portInput = env.PORT ?? "3000";
   const port = Number(portInput);
 
@@ -56,7 +32,6 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   return {
     host,
     port,
-    publicOrigin: url.origin,
     dataDir: resolve(env.DATA_DIR ?? "data"),
     clientDir: resolve("dist/client"),
   };

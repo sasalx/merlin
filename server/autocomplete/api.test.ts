@@ -17,8 +17,8 @@ import { writeConfigurationFixture } from "#tests/configurationFixture";
 
 vi.mock("./suggestions.ts", () => ({ fetchAutocompleteSuggestions: vi.fn() }));
 
-const origin = "http://merlin.test:3000";
-const headers = { host: "merlin.test:3000", origin };
+const origin = "http://127.0.0.1:3000";
+const headers = { host: "127.0.0.1:3000", origin };
 const payload = {
   widgetId: "search-test",
   engineId: "google",
@@ -88,7 +88,7 @@ beforeAll(async () => {
   app = await createApp({
     host: "127.0.0.1",
     port: 3000,
-    publicOrigin: origin,
+
     clientDir: join(directory, "client"),
     dataDir: join(directory, "data"),
   });

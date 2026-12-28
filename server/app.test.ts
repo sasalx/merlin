@@ -5,12 +5,15 @@ import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createApp } from "./app.ts";
-import { maximumSaveConfigurationBytes } from "#shared/configuration";
+import {
+  type ConfigurationResponse,
+  maximumSaveConfigurationBytes,
+} from "#shared/configuration";
 
 describe("Production HTTP boundary", () => {
   let directory: string;
   let app: Awaited<ReturnType<typeof createApp>>;
-  const headers = { host: "homepage.test:3000" };
+  const headers = { host: "127.0.0.1:3000" };
 
   beforeAll(async () => {
     directory = await mkdtemp(join(tmpdir(), "homepage-http-"));
@@ -62,7 +65,7 @@ describe("Production HTTP boundary", () => {
     app = await createApp({
       host: "127.0.0.1",
       port: 3000,
-      publicOrigin: "http://homepage.test:3000",
+
       clientDir,
       dataDir: join(directory, "data"),
     });
@@ -74,6 +77,71 @@ describe("Production HTTP boundary", () => {
     if (directory) {
       await rm(directory, { recursive: true, force: true });
     }
+  });
+
+  describe("Default local network access", () => {
+    let lanApp: Awaited<ReturnType<typeof createApp>>;
+
+    beforeAll(async () => {
+      lanApp = await createApp({
+        host: "0.0.0.0",
+        port: 3000,
+        clientDir: join(directory, "client"),
+        dataDir: join(directory, "lan-data"),
+      });
+    });
+
+    afterAll(async () => {
+      await lanApp?.close();
+    });
+
+    it("loads and saves from a LAN IP on the published port with no configured URL", async () => {
+      const lanHeaders = { host: "192.168.1.20:4316" };
+      const homepage = await lanApp.inject({ url: "/", headers: lanHeaders });
+      const loaded = await lanApp.inject({
+        url: "/api/configuration",
+        headers: lanHeaders,
+      });
+
+      expect(homepage.statusCode).toBe(200);
+      expect(loaded.statusCode).toBe(200);
+
+      const { configuration, revision } = loaded.json<ConfigurationResponse>();
+      const saved = await lanApp.inject({
+        method: "PUT",
+        url: "/api/configuration",
+        headers: { ...lanHeaders, origin: "http://192.168.1.20:4316" },
+        payload: {
+          configuration: { ...configuration, title: "LAN" },
+          revision,
+        },
+      });
+
+      expect(saved.statusCode).toBe(200);
+      expect(saved.json<ConfigurationResponse>().configuration.title).toBe(
+        "LAN",
+      );
+    });
+
+    it.each([
+      { host: "192.168.1.20:3000", origin: "https://example.test" },
+      { host: "192.168.1.20:3000", origin: "http://192.168.1.20:4316" },
+      { host: "192.168.1.20:3000" },
+      { host: "example.test:3000", origin: "http://example.test:3000" },
+      { host: "8.8.8.8:3000", origin: "http://8.8.8.8:3000" },
+    ])(
+      "rejects unauthorized writes in default LAN mode: $host $origin",
+      async (requestHeaders) => {
+        const saved = await lanApp.inject({
+          method: "PUT",
+          url: "/api/configuration",
+          headers: requestHeaders,
+          payload: {},
+        });
+
+        expect(saved.statusCode).toBe(403);
+      },
+    );
   });
 
   it("returns bounded, non-cacheable health without internal paths", async () => {
@@ -138,7 +206,7 @@ describe("Production HTTP boundary", () => {
       .toBuffer();
     const uploadHeaders = {
       ...headers,
-      origin: "http://homepage.test:3000",
+      origin: "http://127.0.0.1:3000",
       "content-type": "image/png",
     };
     const original = await app.inject({ url: "/api/configuration", headers });
@@ -241,7 +309,7 @@ describe("Production HTTP boundary", () => {
           await app.inject({
             method,
             url: "/api/configuration",
-            headers: { ...headers, origin: "http://homepage.test:3000" },
+            headers: { ...headers, origin: "http://127.0.0.1:3000" },
           })
         ).statusCode,
       ).toBe(404);
@@ -252,7 +320,7 @@ describe("Production HTTP boundary", () => {
   });
 
   it("rejects unsafe engine templates through the HTTP API without changing saved settings", async () => {
-    const requestHeaders = { ...headers, origin: "http://homepage.test:3000" };
+    const requestHeaders = { ...headers, origin: "http://127.0.0.1:3000" };
     const original = (
       await app.inject({ url: "/api/configuration", headers })
     ).json();
@@ -316,7 +384,7 @@ describe("Production HTTP boundary", () => {
       const response = await app.inject({
         method: "PUT",
         url: "/api/configuration",
-        headers: { ...headers, origin: "http://homepage.test:3000" },
+        headers: { ...headers, origin: "http://127.0.0.1:3000" },
         payload: {
           revision: original.revision,
           configuration: { ...original.configuration, theme },
@@ -433,9 +501,9 @@ describe("Production HTTP boundary", () => {
     { host: "evil.test:3000" },
     { host: "homepage.test.evil.test:3000" },
     { host: "homepage.test" },
-    { host: "evil.test", "x-forwarded-host": "homepage.test:3000" },
+    { host: "evil.test", "x-forwarded-host": "127.0.0.1:3000" },
     { ...headers, origin: "http://evil.test" },
-    { ...headers, origin: "http://homepage.test:3000.evil.test" },
+    { ...headers, origin: "http://127.0.0.1:3000.evil.test" },
     { ...headers, origin: "null" },
     { ...headers, "sec-fetch-site": "cross-site" },
   ])("rejects hostile authority/origin headers: %j", async (requestHeaders) => {
@@ -449,12 +517,12 @@ describe("Production HTTP boundary", () => {
     expect(response.headers["access-control-allow-origin"]).toBeUndefined();
   });
 
-  it("accepts the configured same origin without trusting forwarded values", async () => {
+  it("accepts the same local origin without trusting forwarded values", async () => {
     const response = await app.inject({
       url: "/api/health",
       headers: {
         ...headers,
-        origin: "http://homepage.test:3000",
+        origin: "http://127.0.0.1:3000",
         "x-forwarded-host": "evil.test",
       },
     });
@@ -492,7 +560,7 @@ describe("Production HTTP boundary", () => {
       const response = await app.inject({
         method,
         url: "/api/health",
-        headers: { ...headers, origin: "http://homepage.test:3000" },
+        headers: { ...headers, origin: "http://127.0.0.1:3000" },
       });
 
       expect(response.statusCode).toBe(404);
@@ -505,7 +573,7 @@ describe("Production HTTP boundary", () => {
       createApp({
         host: "127.0.0.1",
         port: 3000,
-        publicOrigin: "http://localhost:3000",
+
         dataDir: directory,
         clientDir: join(directory, "missing"),
       }),
@@ -526,7 +594,7 @@ describe("Production HTTP boundary", () => {
         ],
       },
     };
-    const saveHeaders = { ...headers, origin: "http://homepage.test:3000" };
+    const saveHeaders = { ...headers, origin: "http://127.0.0.1:3000" };
     const results = await Promise.all([
       app.inject({
         method: "PUT",
@@ -563,11 +631,11 @@ describe("Production HTTP boundary", () => {
     {},
     { origin: "http://evil.test" },
     { origin: "null" },
-    { origin: "http://homepage.test:3000", "sec-fetch-site": "cross-site" },
+    { origin: "http://127.0.0.1:3000", "sec-fetch-site": "cross-site" },
     {
-      origin: "http://homepage.test:3000",
+      origin: "http://127.0.0.1:3000",
       host: "evil.test",
-      "x-forwarded-host": "homepage.test:3000",
+      "x-forwarded-host": "127.0.0.1:3000",
     },
   ])("rejects untrusted or missing save origin: %j", async (extraHeaders) => {
     const response = await app.inject({
@@ -584,7 +652,7 @@ describe("Production HTTP boundary", () => {
     const loaded = (
       await app.inject({ url: "/api/configuration", headers })
     ).json();
-    const saveHeaders = { ...headers, origin: "http://homepage.test:3000" };
+    const saveHeaders = { ...headers, origin: "http://127.0.0.1:3000" };
 
     for (const configuration of [
       { ...loaded.configuration, extra: true },

@@ -23,7 +23,7 @@ FROM node:26.13.0-bookworm-slim AS runtime
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 DATA_DIR=/data PUBLIC_ORIGIN=http://localhost:3000
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 DATA_DIR=/data
 WORKDIR /app
 COPY --from=production-dependencies --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
@@ -33,5 +33,5 @@ USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD curl --fail --silent --show-error --max-time 3 \
-        --header "Host: ${PUBLIC_ORIGIN#*://}" "http://127.0.0.1:${PORT}/api/health" || exit 1
+        "http://127.0.0.1:${PORT}/api/health" || exit 1
 CMD ["node", "dist/server/index.js"]

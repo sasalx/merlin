@@ -20,9 +20,9 @@ try {
     });
   }
 
-  await app.listen({ host: config.host, port: config.port });
+  const address = await app.listen({ host: config.host, port: config.port });
 
-  console.info(`Homepage listening at ${config.publicOrigin}`);
+  console.info(`Homepage listening at ${address}`);
 } catch (error) {
   console.error(
     "Homepage startup failed:",
