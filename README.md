@@ -5,7 +5,7 @@ Personal homepage built with Vue, TypeScript, SASS and Fastify.
 ## Run
 
 On your server, run `docker compose up -d --build`. From your PC, open
-`http://<server-ip>:3000`. To update, pull the new code and run the same Compose
+`http://<server-ip>:9889`. To update, pull the new code and run the same Compose
 command.
 
 For development, use the Node version in `.node-version`, run
@@ -25,6 +25,10 @@ Run `pnpm build:extension`. In `about:debugging`, choose **This Firefox** and
 **Load Temporary Add-on**, then select `dist/extension/manifest.json`. Open the
 helper settings and enter your Merlin URL to enable local history suggestions.
 [Firefox temporary add-on instructions](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/)
+
+Run `pnpm package:extension` with `bsdtar` installed to create a versioned ZIP
+in `dist/` for Mozilla signing. Install the signed XPI in Firefox once Mozilla
+returns it. [Mozilla submission instructions](https://extensionworkshop.com/documentation/publish/submitting-an-add-on/)
 
 ## Release
 

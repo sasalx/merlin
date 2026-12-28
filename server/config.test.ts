@@ -8,6 +8,7 @@ describe("Deployment configuration", () => {
     const config = readConfig({});
 
     expect(config.host).toBe("127.0.0.1");
+    expect(config.port).toBe(9889);
     expect(isAbsolute(config.dataDir)).toBe(true);
   });
 

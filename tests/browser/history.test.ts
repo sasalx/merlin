@@ -106,7 +106,7 @@ describe("Firefox history extension", () => {
         );
 
         const selector =
-          '[data-extensionid="merlin-history@local.invalid"].unified-extensions-item-action-button';
+          '[data-extensionid="merlin-helper@sasalx.github.io"].unified-extensions-item-action-button';
 
         await browser.waitUntil(
           async () =>

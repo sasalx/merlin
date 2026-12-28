@@ -2,7 +2,7 @@ services:
   homepage:
     build: .
     ports:
-      - "${APP_PORT:-3000}:3000"
+      - "${APP_PORT:-9889}:9889"
     environment:
       DATA_DIR: /data
     volumes:

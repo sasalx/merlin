@@ -5,7 +5,7 @@
   "description": "Local Firefox history suggestions and an optional Merlin new-tab page.",
   "browser_specific_settings": {
     "gecko": {
-      "id": "merlin-history@local.invalid",
+      "id": "merlin-helper@sasalx.github.io",
       "strict_min_version": "143.0",
       "data_collection_permissions": { "required": ["none"] }
     }

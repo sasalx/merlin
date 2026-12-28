@@ -8,7 +8,7 @@ export interface ServerConfig {
 }
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
-  const portInput = env.PORT ?? "3000";
+  const portInput = env.PORT ?? "9889";
   const port = Number(portInput);
 
   if (
